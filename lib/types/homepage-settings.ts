@@ -63,6 +63,9 @@ export interface HeroCarouselSlide {
   cta: string
   ctaHref: string
   ctaVariant?: 'primary' | 'secondary'
+  /** Optional extra outline button; shown only when both label and URL are set. */
+  extraCta?: string
+  extraCtaHref?: string
   order: number
   visible: boolean
 }
@@ -532,6 +535,8 @@ export const DEFAULT_HERO_CAROUSEL: HomepageHeroCarouselSettings = {
       cta: 'Learn About deessa',
       ctaHref: '/about',
       ctaVariant: 'primary',
+      extraCta: 'View Summit Schedule',
+      extraCtaHref: 'https://script.google.com/macros/s/AKfycbyIv6Odl8kwhPkssJb4J6a0oDWRQ-kVjtl2a82biuehvMioGARbTARTkmuBkHee7Asf7A/exec',
       order: 1,
       visible: true,
     },

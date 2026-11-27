@@ -701,6 +701,30 @@ export default function HeroCarouselManager({ heroCarousel, onChange }: HeroCaro
                           </div>
                         </div>
                       </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-slate-700">Extra Button Label (optional)</Label>
+                          <Input
+                            value={slide.extraCta || ""}
+                            onChange={(e) => updateSlide(index, { extraCta: e.target.value })}
+                            placeholder="View Summit Schedule"
+                            className="mt-1 h-9 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-slate-700">Extra Button URL</Label>
+                          <Input
+                            value={slide.extraCtaHref || ""}
+                            onChange={(e) => updateSlide(index, { extraCtaHref: e.target.value })}
+                            placeholder="https://… (opens in a new tab) or /page"
+                            className="mt-1 h-9 text-xs font-mono"
+                          />
+                        </div>
+                        <p className="sm:col-span-2 text-[11px] text-slate-400">
+                          Adds a second outline button on this slide only. Leave either field empty to hide it.
+                        </p>
+                      </div>
                     </div>
 
                     {/* 3. INTERACTIVE RESPONSIVE PREVIEW */}

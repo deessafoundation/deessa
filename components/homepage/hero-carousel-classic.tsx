@@ -43,6 +43,9 @@ export interface HeroSlide {
   cta: string
   ctaHref: string
   ctaVariant?: "primary" | "secondary"
+  /** Optional extra outline button (e.g. "View Summit Schedule"); shown only when both are set. */
+  extraCta?: string
+  extraCtaHref?: string
 }
 
 interface HeroCarouselClassicProps {
@@ -50,7 +53,7 @@ interface HeroCarouselClassicProps {
   interval?: number
 }
 
-const NEWS_TICKER_ITEMS = ["Inclusion Begins at Home: real voices, real stories"]
+const NEWS_TICKER_ITEMS =["Inclusion Begins at Home: real voices, real stories"]
 
 // Safety net: normalize any CMS-provided image path so a value like
 // "home\hero\img.jpg" can never crash next/image and take down the page.
@@ -352,6 +355,28 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
                       Explore Programs
                     </Link>
                   </Button>
+                  {slide.extraCta && /^(https?:\/\/|\/)/i.test(slide.extraCtaHref ?? "") && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="lg"
+                      className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg border-2 border-white/50 bg-white/10 px-6 text-sm sm:text-base font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:border-white sm:w-auto sm:px-8"
+                    >
+                      {/^https?:\/\//i.test(slide.extraCtaHref!) ? (
+                        <a
+                          href={slide.extraCtaHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-hero-control
+                          aria-label={`${slide.extraCta} (opens in a new tab)`}
+                        >
+                          {slide.extraCta}
+                        </a>
+                      ) : (
+                        <Link href={slide.extraCtaHref!} data-hero-control>{slide.extraCta}</Link>
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>

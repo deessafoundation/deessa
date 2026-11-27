@@ -87,6 +87,8 @@ export default async function HomePage() {
       cta: slide.cta,
       ctaHref: slide.ctaHref,
       ctaVariant: slide.ctaVariant,
+      extraCta: slide.extraCta,
+      extraCtaHref: slide.extraCtaHref,
     }))
 
   return (
