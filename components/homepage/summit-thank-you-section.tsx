@@ -8,7 +8,7 @@ import { HomeSectionHeading } from "@/components/home/home-section-heading"
 import { HOME_TILE_TONES, HOME_TONES, homeUi } from "@/components/home/home-ui"
 import type { HomeTone } from "@/components/home/home-tone"
 import { PastelBlob } from "@/components/decor/pastel-blob"
-import { NAS_2026_CLOSING_VIDEO_URL } from "@/lib/types/homepage-settings"
+import { NAS_2026_CLOSING_VIDEO_URL, NAS_2026_VIDEO_POSTER } from "@/lib/types/homepage-settings"
 import { cn } from "@/lib/utils"
 import styles from "./summit-thank-you-section.module.css"
 
@@ -117,6 +117,7 @@ export function SummitThankYouSection() {
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <VideoDialog
                   url={NAS_2026_CLOSING_VIDEO_URL}
+                  poster={NAS_2026_VIDEO_POSTER}
                   title="Watch Summit Glimpse"
                   description="Nepal Accessibility Summit 2026, with subtitles and sign language"
                   className={cn(homeUi.primaryButton, styles.watchBtn, "w-full sm:w-auto")}

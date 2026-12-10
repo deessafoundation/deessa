@@ -73,8 +73,13 @@ export interface HeroCarouselSlide {
   visible: boolean
 }
 
-/** Nepal Accessibility Summit 2026 closing video (subtitled, with sign language), shared from Google Drive. */
-export const NAS_2026_CLOSING_VIDEO_URL = 'https://drive.google.com/file/d/1qjL9HAESv9_aslPYiNIQWHbu5A8DuQeC/view'
+/**
+ * Nepal Accessibility Summit 2026 glimpse video (subtitled, with sign language): a 1080p web copy
+ * (47 MB, faststart) of the 4K master, served from public/ and played by the browser's native player.
+ * Original master: https://drive.google.com/file/d/1qjL9HAESv9_aslPYiNIQWHbu5A8DuQeC/view
+ */
+export const NAS_2026_CLOSING_VIDEO_URL = '/home/summit/nas-2026-summit-glimpse.mp4'
+export const NAS_2026_VIDEO_POSTER = '/home/summit/nas-2026-summit-glimpse-poster.jpg'
 
 export interface HomepageHeroCarouselSettings {
   slides: HeroCarouselSlide[]

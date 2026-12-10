@@ -31,6 +31,7 @@ import Link from "next/link"
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { VideoDialog } from "@/components/homepage/video-dialog"
+import { NAS_2026_CLOSING_VIDEO_URL, NAS_2026_VIDEO_POSTER } from "@/lib/types/homepage-settings"
 import { useAccessibility, useOptionalAccessibility } from "@/lib/hooks/use-accessibility"
 import { cn } from "@/lib/utils"
 import { TTS_ATTRIBUTES, TTS_EVENTS } from "@/lib/tts/types"
@@ -380,6 +381,7 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
                       url={slide.videoUrl}
                       title={slide.videoCta}
                       description={slide.title}
+                      poster={slide.videoUrl === NAS_2026_CLOSING_VIDEO_URL ? NAS_2026_VIDEO_POSTER : undefined}
                       onOpenChange={setIsVideoOpen}
                       data-hero-control
                       className={cn(
