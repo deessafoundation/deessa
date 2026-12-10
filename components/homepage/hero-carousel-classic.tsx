@@ -29,7 +29,8 @@ import styles from "./hero-carousel-classic.module.css"
 import inclusionAtHomeImage from "@/public/home/hero/inclusion-begins-at-home.jpg"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { VideoDialog } from "@/components/homepage/video-dialog"
 import { useAccessibility, useOptionalAccessibility } from "@/lib/hooks/use-accessibility"
 import { cn } from "@/lib/utils"
 import { TTS_ATTRIBUTES, TTS_EVENTS } from "@/lib/tts/types"
@@ -46,6 +47,9 @@ export interface HeroSlide {
   /** Optional extra outline button (e.g. "View Summit Schedule"); shown only when both are set. */
   extraCta?: string
   extraCtaHref?: string
+  /** Optional "play video" button (Google Drive, YouTube, or .mp4 link); opens a modal player. */
+  videoCta?: string
+  videoUrl?: string
 }
 
 interface HeroCarouselClassicProps {
@@ -103,6 +107,9 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
   const { preferences } = useAccessibility()
   const [current, setCurrent] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
+  // The modal lives in a portal, so opening it blurs the hero; keep slides still until it closes
+  // so focus can return to the trigger on the same (non-inert) slide.
+  const [isVideoOpen, setIsVideoOpen] = useState(false)
   const [direction, setDirection] = useState<"next" | "prev">("next")
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -184,12 +191,12 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
 
   // Auto-advance
   useEffect(() => {
-    if (isPaused || isPageReading || prefersReducedMotion) return
+    if (isPaused || isVideoOpen || isPageReading || prefersReducedMotion) return
     timerRef.current = setInterval(next, interval)
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [isPaused, isPageReading, next, interval, prefersReducedMotion])
+  }, [isPaused, isVideoOpen, isPageReading, next, interval, prefersReducedMotion])
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -228,7 +235,7 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
           aria-label={`${i + 1} of ${slides.length}: ${slide.title}`}
           aria-hidden={i !== current}
           data-tts-carousel-slide={i}
-          data-tts-text={`${slide.title}. ${slide.subtitle}. ${slide.cta}. Explore Programs.`}
+          data-tts-text={`${slide.title}. ${slide.subtitle}. ${slide.cta}.`}
           inert={i !== current}
           className={cn(
             "absolute inset-0 transition-all duration-700 ease-in-out will-change-transform",
@@ -297,7 +304,8 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
           {/* Content - Positioned ~25% below the navbar on mobile viewports */}
           <div className="relative z-10 flex h-full items-start pt-[22svh] sm:pt-[24svh] md:items-center md:pt-0">
             <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-              <div data-tts-highlight-target className="max-w-xl sm:max-w-2xl">
+              {/* lg:max-w-4xl leaves room for up to four buttons on one row; the heading keeps its own 2xl measure. */}
+              <div data-tts-highlight-target className="max-w-xl sm:max-w-2xl lg:max-w-4xl">
                 {/* Pre-heading tag */}
                 <div
                   className={cn(
@@ -315,7 +323,7 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
 
                 <h1
                   className={cn(
-                    "font-heading font-marissa text-[1.75rem] leading-tight sm:text-4xl md:text-5xl lg:text-6xl font-bold text-white tracking-tight mb-2.5 sm:mb-5",
+                    "font-heading font-marissa max-w-2xl text-[1.75rem] leading-tight sm:text-4xl md:text-5xl lg:text-6xl font-bold text-white tracking-tight mb-2.5 sm:mb-5",
                     "transition-all duration-500 delay-100",
                     i === current ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6",
                   )}
@@ -333,7 +341,7 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
                 </p>
                 <div
                   className={cn(
-                    "flex flex-col gap-2.5 sm:flex-row sm:gap-4 font-comic font-sans",
+                    "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-4 font-comic font-sans",
                     "transition-all duration-500 delay-300",
                     i === current ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6",
                   )}
@@ -341,26 +349,16 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
                   <Button
                     asChild
                     size="lg"
-                    className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg px-6 text-sm sm:text-base font-semibold shadow-lg sm:w-auto sm:px-8"
+                    className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg px-6 text-sm sm:text-base font-semibold shadow-lg sm:w-auto sm:px-8 lg:px-6"
                   >
                     <Link href={slide.ctaHref} data-hero-control>{slide.cta}</Link>
-                  </Button>
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="lg"
-                    className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg border-2 border-white/50 bg-white/10 px-6 text-sm sm:text-base font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:border-white sm:w-auto sm:px-8"
-                  >
-                    <Link href="/whatwedo" data-hero-control>
-                      Explore Programs
-                    </Link>
                   </Button>
                   {slide.extraCta && /^(https?:\/\/|\/)/i.test(slide.extraCtaHref ?? "") && (
                     <Button
                       asChild
                       variant="outline"
                       size="lg"
-                      className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg border-2 border-white/50 bg-white/10 px-6 text-sm sm:text-base font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:border-white sm:w-auto sm:px-8"
+                      className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg border-2 border-white/50 bg-white/10 px-6 text-sm sm:text-base font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:border-white sm:w-auto sm:px-8 lg:px-6"
                     >
                       {/^https?:\/\//i.test(slide.extraCtaHref!) ? (
                         <a
@@ -376,6 +374,28 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
                         <Link href={slide.extraCtaHref!} data-hero-control>{slide.extraCta}</Link>
                       )}
                     </Button>
+                  )}
+                  {slide.videoCta?.trim() && (
+                    <VideoDialog
+                      url={slide.videoUrl}
+                      title={slide.videoCta}
+                      description={slide.title}
+                      onOpenChange={setIsVideoOpen}
+                      data-hero-control
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "lg" }),
+                        "group font-comic font-sans h-11 sm:h-14 w-full gap-2.5 rounded-lg border-2 border-white bg-white px-6 text-sm sm:text-base font-semibold text-slate-900 shadow-lg hover:bg-white/90 hover:text-slate-900 sm:w-auto sm:pl-3 sm:pr-7",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        data-play-badge
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white transition-transform group-hover:scale-110 motion-reduce:transition-none sm:size-9"
+                      >
+                        <Play className="ml-0.5 size-3.5 fill-current sm:size-4" />
+                      </span>
+                      {slide.videoCta}
+                    </VideoDialog>
                   )}
                 </div>
               </div>

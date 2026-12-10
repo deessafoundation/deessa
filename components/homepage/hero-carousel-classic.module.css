@@ -42,6 +42,18 @@
   opacity: 1;
 }
 
+/* The video button's round play badge: invert it so the icon stays visible on the white HC surface. */
+:global(body.high-contrast) :global(#home-hero).hero [data-hero-control] [data-play-badge] {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+:global(body.high-contrast) :global(#home-hero).hero [data-hero-control] [data-play-badge] svg {
+  stroke: #fff !important;
+  fill: #fff !important;
+  color: #fff !important;
+}
+
 :global(body.high-contrast) section.hero button[data-hero-control]:hover,
 :global(body.high-contrast) section.hero a[data-hero-control]:hover {
   outline: 2px solid #fff;

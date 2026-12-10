@@ -1,0 +1,42 @@
+/*
+ * Video modal: high-contrast and inverted-contrast corrections only.
+ * Normal-mode appearance comes from the Tailwind utilities in video-dialog.tsx.
+ * The dialog renders in a portal (outside every section), so it owns its own rules.
+ */
+
+:global(body.high-contrast) .overlay,
+:global(body.inverted-contrast) .overlay {
+  background: rgb(0 0 0 / 92%) !important;
+  backdrop-filter: none !important;
+}
+
+:global(body.high-contrast) .panel,
+:global(body.high-contrast) .panel * {
+  color: #fff !important;
+}
+
+:global(body.high-contrast) .panel svg {
+  stroke: #fff !important;
+  color: #fff !important;
+}
+
+:global(body.high-contrast) .close {
+  background: #000 !important;
+  border: 2px solid #fff !important;
+}
+
+:global(body.high-contrast) .openLink {
+  text-decoration: underline !important;
+}
+
+:global(body.high-contrast) .close:focus-visible,
+:global(body.high-contrast) .openLink:focus-visible {
+  outline: 3px solid #fff !important;
+  outline-offset: 3px !important;
+}
+
+@media (forced-colors: active) {
+  .close {
+    border: 2px solid ButtonText;
+  }
+}

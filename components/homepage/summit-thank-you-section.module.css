@@ -1,0 +1,109 @@
+/*
+ * Summit thank-you section: per-component colors that must not live in
+ * bg-[#…]/text-[#…] utilities on links or buttons, plus contrast/print rules.
+ */
+
+/* Soft sky + sunshine washes, echoing the poster. */
+.section {
+  background:
+    radial-gradient(60% 55% at 0% 0%, rgb(223 243 255 / 70%), transparent 70%),
+    radial-gradient(45% 45% at 100% 100%, rgb(255 246 223 / 75%), transparent 70%),
+    #fff;
+}
+
+.posterLink {
+  background: #e8f6fc;
+}
+
+.posterLink:focus-visible {
+  outline: 4px solid rgb(63 171 222 / 60%);
+  outline-offset: 3px;
+}
+
+.zoomChip {
+  background: rgb(255 255 255 / 95%);
+  color: #063f5b;
+}
+
+.watchBtn {
+  /* homeUi.primaryButton already sets the blue surface; keep the badge snug on the left. */
+  padding-left: 0.625rem;
+}
+
+.playBadge {
+  background: #fff;
+  color: #006e9e;
+  transition: transform 200ms ease;
+}
+
+.watchBtn:hover .playBadge {
+  transform: scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playBadge {
+    transition: none;
+  }
+
+  .watchBtn:hover .playBadge {
+    transform: none;
+  }
+}
+
+:global(body.reduce-motion) .watchBtn:hover .playBadge,
+:global(body.sensory-friendly) .watchBtn:hover .playBadge {
+  transform: none;
+}
+
+/* High contrast */
+:global(body.high-contrast) .section {
+  background: #fff !important;
+}
+
+:global(body.high-contrast) .zoomChip,
+:global(body.high-contrast) .zoomChip * {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+:global(body.high-contrast) .zoomChip {
+  border: 2px solid #000 !important;
+  opacity: 1 !important;
+}
+
+:global(body.high-contrast) .zoomChip svg {
+  stroke: #000 !important;
+}
+
+:global(body.high-contrast) .posterLink:focus-visible {
+  outline: 3px solid #000 !important;
+}
+
+:global(body.high-contrast) .watchBtn .playBadge.playBadge {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+:global(body.high-contrast) .watchBtn .playBadge.playBadge svg {
+  background: transparent !important;
+  stroke: #000 !important;
+  fill: #000 !important;
+  color: #000 !important;
+}
+
+@media (forced-colors: active) {
+  .zoomChip,
+  .playBadge {
+    border: 1px solid ButtonText;
+  }
+}
+
+@media print {
+  .section {
+    background: #fff;
+  }
+
+  .zoomChip {
+    display: none;
+  }
+}

@@ -66,9 +66,15 @@ export interface HeroCarouselSlide {
   /** Optional extra outline button; shown only when both label and URL are set. */
   extraCta?: string
   extraCtaHref?: string
+  /** Optional video button; plays a Google Drive, YouTube, or .mp4 link in a modal. Shown only when both are set. */
+  videoCta?: string
+  videoUrl?: string
   order: number
   visible: boolean
 }
+
+/** Nepal Accessibility Summit 2026 closing video (subtitled, with sign language), shared from Google Drive. */
+export const NAS_2026_CLOSING_VIDEO_URL = 'https://drive.google.com/file/d/1qjL9HAESv9_aslPYiNIQWHbu5A8DuQeC/view'
 
 export interface HomepageHeroCarouselSettings {
   slides: HeroCarouselSlide[]
@@ -537,6 +543,8 @@ export const DEFAULT_HERO_CAROUSEL: HomepageHeroCarouselSettings = {
       ctaVariant: 'primary',
       extraCta: 'View Summit Schedule',
       extraCtaHref: 'https://script.google.com/macros/s/AKfycbyIv6Odl8kwhPkssJb4J6a0oDWRQ-kVjtl2a82biuehvMioGARbTARTkmuBkHee7Asf7A/exec',
+      videoCta: 'Watch Summit Glimpse',
+      videoUrl: NAS_2026_CLOSING_VIDEO_URL,
       order: 1,
       visible: true,
     },

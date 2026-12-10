@@ -42,6 +42,7 @@ import {
 import type { HomepageHeroCarouselSettings, HeroCarouselSlide } from "@/lib/types/homepage-settings"
 import { notifications } from "@/lib/notifications"
 import { cn } from "@/lib/utils"
+import { getVideoEmbed } from "@/lib/video-embed"
 
 interface HeroCarouselManagerProps {
   heroCarousel: HomepageHeroCarouselSettings
@@ -723,6 +724,37 @@ export default function HeroCarouselManager({ heroCarousel, onChange }: HeroCaro
                         </div>
                         <p className="sm:col-span-2 text-[11px] text-slate-400">
                           Adds a second outline button on this slide only. Leave either field empty to hide it.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-sky-100 bg-sky-50/50 p-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-slate-700">Video Button Label (optional)</Label>
+                          <Input
+                            value={slide.videoCta || ""}
+                            onChange={(e) => updateSlide(index, { videoCta: e.target.value })}
+                            placeholder="Watch Summit Glimpse"
+                            className="mt-1 h-9 text-xs bg-white"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-slate-700">Video Link</Label>
+                          <Input
+                            value={slide.videoUrl || ""}
+                            onChange={(e) => updateSlide(index, { videoUrl: e.target.value })}
+                            placeholder="Google Drive, YouTube, or .mp4 link"
+                            className="mt-1 h-9 text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <p className="sm:col-span-2 text-[11px] text-slate-500">
+                          {(() => {
+                            const embed = getVideoEmbed(slide.videoUrl)
+                            if (!slide.videoUrl?.trim()) return "Adds a white ▶ button that plays the video in a pop-up player. Leave the label empty to hide it."
+                            if (!embed) return "⚠ This link isn't valid — use a full https:// link."
+                            if (embed.kind === "external") return "This link can't be embedded, so the button will open it in a new tab."
+                            const source = embed.kind === "file" ? "video file" : embed.source === "drive" ? "Google Drive (set sharing to “Anyone with the link”)" : "YouTube"
+                            return `✓ Plays in a pop-up player · ${source}`
+                          })()}
                         </p>
                       </div>
                     </div>

@@ -27,6 +27,7 @@ import { HomeArtFeature } from "@/components/arts/home-art-feature"
 import { CommunitySection } from "@/components/facebook-posts/community-section"
 import { getHomepageFacebookPosts } from "@/lib/data/facebook-posts"
 import { PartnersDisplay, PartnersDisplaySkeleton } from "@/components/shared/partners-display"
+import { SummitThankYouSection } from "@/components/homepage/summit-thank-you-section"
 import { getPageMetadata } from "@/lib/seo/page-metadata"
 
 // Homepage content comes from the shared CMS. Always render it from the
@@ -89,6 +90,8 @@ export default async function HomePage() {
       ctaVariant: slide.ctaVariant,
       extraCta: slide.extraCta,
       extraCtaHref: slide.extraCtaHref,
+      videoCta: slide.videoCta,
+      videoUrl: slide.videoUrl,
     }))
 
   return (
@@ -105,7 +108,10 @@ export default async function HomePage() {
         interval={heroCarouselSettings.interval}
       />
 
-      {/* 2. PARTNERS & COLLABORATORS */}
+      {/* 2. NEPAL ACCESSIBILITY SUMMIT 2026 — thank-you poster + closing video */}
+      <SummitThankYouSection />
+
+      {/* 3. PARTNERS & COLLABORATORS */}
       <Suspense fallback={<PartnersDisplaySkeleton />}>
         <PartnersDisplay />
       </Suspense>
