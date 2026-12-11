@@ -80,6 +80,8 @@ export interface HeroCarouselSlide {
  */
 export const NAS_2026_CLOSING_VIDEO_URL = '/home/summit/nas-2026-summit-glimpse.mp4'
 export const NAS_2026_VIDEO_POSTER = '/home/summit/nas-2026-summit-glimpse-poster.jpg'
+export const POKHARA_DECLARATION_CTA = 'Pokhara Declaration'
+export const POKHARA_DECLARATION_URL = '/home/summit/pokhara-declaration-2026.pdf'
 
 export interface HomepageHeroCarouselSettings {
   slides: HeroCarouselSlide[]
@@ -546,8 +548,8 @@ export const DEFAULT_HERO_CAROUSEL: HomepageHeroCarouselSettings = {
       cta: 'Learn About deessa',
       ctaHref: '/about',
       ctaVariant: 'primary',
-      extraCta: 'View Summit Schedule',
-      extraCtaHref: 'https://script.google.com/macros/s/AKfycbyIv6Odl8kwhPkssJb4J6a0oDWRQ-kVjtl2a82biuehvMioGARbTARTkmuBkHee7Asf7A/exec',
+      extraCta: POKHARA_DECLARATION_CTA,
+      extraCtaHref: POKHARA_DECLARATION_URL,
       videoCta: 'Watch Summit Glimpse',
       videoUrl: NAS_2026_CLOSING_VIDEO_URL,
       order: 1,

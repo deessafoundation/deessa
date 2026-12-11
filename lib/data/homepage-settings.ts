@@ -41,6 +41,8 @@ import {
   DEFAULT_TESTIMONIALS,
   DEFAULT_TIMELINE,
   NAS_2026_CLOSING_VIDEO_URL,
+  POKHARA_DECLARATION_CTA,
+  POKHARA_DECLARATION_URL,
 } from "@/lib/types/homepage-settings"
 
 // ============================================================================
@@ -504,15 +506,23 @@ export async function getHomepageHeroCarousel(): Promise<HomepageHeroCarouselSet
   return {
     ...settings,
     slides: settings.slides.map((slide) => {
-      // Saved slides predate the video fields. Seed the summit slide (the one linking the schedule) with
-      // the closing video until an admin saves these fields; saving them empty hides the button.
-      const seedClosingVideo = slide.videoCta === undefined && /summit schedule/i.test(slide.extraCta ?? "")
+      // Replace legacy "View Summit Schedule" hero button with the Pokhara Declaration PDF.
+      const replaceSchedule = /^\s*view summit schedule\s*$/i.test(slide.extraCta ?? "")
+      const nextExtra = replaceSchedule
+        ? { extraCta: POKHARA_DECLARATION_CTA, extraCtaHref: POKHARA_DECLARATION_URL }
+        : {}
+      // Saved slides predate the video fields. Seed the summit slide with the closing video until
+      // an admin saves these fields; saving them empty hides the button.
+      const seedClosingVideo =
+        slide.videoCta === undefined &&
+        (slide.id === "slide-1793189315885" || /summit schedule|pokhara declaration/i.test(slide.extraCta ?? ""))
       return {
         ...slide,
         subtitle: slide.subtitle.replace(
           "Real voices, real stories — honest conversations",
           "Real voices, real stories. Honest conversations"
         ),
+        ...nextExtra,
         ...(seedClosingVideo ? { videoCta: "Watch Summit Glimpse", videoUrl: NAS_2026_CLOSING_VIDEO_URL } : {}),
       }
     }),

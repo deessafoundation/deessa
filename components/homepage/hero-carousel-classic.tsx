@@ -45,7 +45,7 @@ export interface HeroSlide {
   cta: string
   ctaHref: string
   ctaVariant?: "primary" | "secondary"
-  /** Optional extra outline button (e.g. "View Summit Schedule"); shown only when both are set. */
+  /** Optional extra outline button (e.g. "Pokhara Declaration"); shown only when both are set. */
   extraCta?: string
   extraCtaHref?: string
   /** Optional "play video" button (Google Drive, YouTube, or .mp4 link); opens a modal player. */
@@ -361,7 +361,7 @@ export function HeroCarouselClassic({ slides, interval = 6000 }: HeroCarouselCla
                       size="lg"
                       className="font-comic font-sans h-11 sm:h-14 w-full rounded-lg border-2 border-white/50 bg-white/10 px-6 text-sm sm:text-base font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:border-white sm:w-auto sm:px-8 lg:px-6"
                     >
-                      {/^https?:\/\//i.test(slide.extraCtaHref!) ? (
+                      {/^https?:\/\//i.test(slide.extraCtaHref!) || /\.(?:pdf|docx?|xlsx?|pptx?)(?:[?#]|$)/i.test(slide.extraCtaHref!) ? (
                         <a
                           href={slide.extraCtaHref}
                           target="_blank"

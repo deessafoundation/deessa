@@ -709,7 +709,7 @@ export default function HeroCarouselManager({ heroCarousel, onChange }: HeroCaro
                           <Input
                             value={slide.extraCta || ""}
                             onChange={(e) => updateSlide(index, { extraCta: e.target.value })}
-                            placeholder="View Summit Schedule"
+                            placeholder="Pokhara Declaration"
                             className="mt-1 h-9 text-xs"
                           />
                         </div>
@@ -718,7 +718,7 @@ export default function HeroCarouselManager({ heroCarousel, onChange }: HeroCaro
                           <Input
                             value={slide.extraCtaHref || ""}
                             onChange={(e) => updateSlide(index, { extraCtaHref: e.target.value })}
-                            placeholder="https://… (opens in a new tab) or /page"
+                            placeholder="https://…, /page, or /file.pdf"
                             className="mt-1 h-9 text-xs font-mono"
                           />
                         </div>
