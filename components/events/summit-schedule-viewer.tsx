@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useRef } from "react"
-import { CalendarDays, Clock, MapPin, ArrowUpRight } from "lucide-react"
+import { CalendarDays, Clock, MapPin } from "lucide-react"
 import type { SummitScheduleDay, AccessibilityFeature } from "@/lib/data/accessibility-summit"
 import { cn } from "@/lib/utils"
 import styles from "./accessibility-summit.module.css"
@@ -43,21 +43,7 @@ export function SummitScheduleViewer({ schedule }: SummitScheduleViewerProps) {
         </h2>
         <p className={cn(styles.muted, "mx-auto mt-3 max-w-xl text-base sm:text-lg leading-relaxed")}>
           The comprehensive two-day session schedule, keynote speaker line-up, and thematic breakout tracks are currently being finalized.
-          Register now to receive the schedule and accessibility guide directly in your inbox.
         </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href="https://forms.gle/kUsJ4aMD8YaNLyfF8"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Register on Google Forms to receive summit schedule updates (opens in a new window)"
-            className={cn(styles.primary, "inline-flex min-h-12 items-center gap-2 rounded-full px-6 py-3 text-sm font-bold")}
-          >
-            <span>Register for Schedule Updates</span>
-            <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only"> (opens in a new window)</span>
-          </a>
-        </div>
       </div>
     )
   }

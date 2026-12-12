@@ -4,7 +4,7 @@ import { generateSEOMetadata } from "@/lib/seo/metadata-utils"
 
 export const metadata = generateSEOMetadata({
   title: accessibilitySummit.title,
-  description: "Join the Nepal Accessibility Summit in Pokhara, November 30–December 1, 2026. Explore inclusive education, health, social protection and urban futures.",
+  description: "Read the Pokhara Declaration and its ten commitments, and watch highlights from the Nepal Accessibility Summit 2026.",
   path: `/events/${accessibilitySummit.slug}`,
   image: accessibilitySummit.image,
   imageAlt: "Nepal Accessibility Summit 2026 poster",

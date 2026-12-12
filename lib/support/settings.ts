@@ -31,7 +31,7 @@ export interface RegisterButtonConfig {
 
 export async function getRegisterButtonConfig(): Promise<RegisterButtonConfig> {
   const defaultConfig: RegisterButtonConfig = {
-    enabled: true,
+    enabled: false,
     label: "Register",
     href: "/events",
     eventId: null,

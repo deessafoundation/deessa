@@ -64,7 +64,8 @@ function isNavLinkActive(pathname: string, href: string) {
 }
 
 export function Navbar({ supportEnabled = true, registerConfig, showBetaBadge = true, storiesEnabled = true }: NavbarProps) {
-  const registerHref = registerConfig?.enabled ? (registerConfig.href || "/events") : "/events"
+  const showRegisterButton = registerConfig?.enabled === true
+  const registerHref = registerConfig?.href || "/events"
   const registerLabel = registerConfig?.label || "Register"
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -288,17 +289,19 @@ export function Navbar({ supportEnabled = true, registerConfig, showBetaBadge = 
 
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <div className="hidden items-center gap-1.5 lg:flex">
-                <Link
-                  href={registerHref}
-                  className={cn(
-                    comicNeue.className,
-                    styles.registerBtn,
-                    "flex items-center gap-2 rounded-xl px-6 py-2.5 text-[15px] font-semibold"
-                  )}
-                >
-                  <ClipboardList className="size-3.5" />
-                  {registerLabel}
-                </Link>
+                {showRegisterButton && (
+                  <Link
+                    href={registerHref}
+                    className={cn(
+                      comicNeue.className,
+                      styles.registerBtn,
+                      "flex items-center gap-2 rounded-xl px-6 py-2.5 text-[15px] font-semibold"
+                    )}
+                  >
+                    <ClipboardList className="size-3.5" />
+                    {registerLabel}
+                  </Link>
+                )}
 
                 <Button
                   asChild
@@ -374,13 +377,15 @@ export function Navbar({ supportEnabled = true, registerConfig, showBetaBadge = 
                 )
               })}
 
-              <Link
-                href={registerHref}
-                className={cn(comicNeue.className, styles.registerBtn, "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold")}
-              >
-                <ClipboardList className="size-3.5" />
-                <span>{registerLabel}</span>
-              </Link>
+              {showRegisterButton && (
+                <Link
+                  href={registerHref}
+                  className={cn(comicNeue.className, styles.registerBtn, "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold")}
+                >
+                  <ClipboardList className="size-3.5" />
+                  <span>{registerLabel}</span>
+                </Link>
+              )}
 
               <Link
                 href="/donate"
@@ -629,18 +634,20 @@ export function Navbar({ supportEnabled = true, registerConfig, showBetaBadge = 
                 )}
 
                 {/* Outline button */}
-                <Link
-                  href={registerHref}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    comicNeue.className,
-                    styles.mobileActionRegister,
-                    "flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition-all active:scale-[0.98]"
-                  )}
-                >
-                  <ClipboardList className="size-4" strokeWidth={2.5} />
-                  {registerLabel}
-                </Link>
+                {showRegisterButton && (
+                  <Link
+                    href={registerHref}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      comicNeue.className,
+                      styles.mobileActionRegister,
+                      "flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition-all active:scale-[0.98]"
+                    )}
+                  >
+                    <ClipboardList className="size-4" strokeWidth={2.5} />
+                    {registerLabel}
+                  </Link>
+                )}
 
                 {/* Soft ghost button */}
                 <Link

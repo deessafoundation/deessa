@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowRight, CalendarHeart, Expand, Globe2, Map as MapIcon, MapPin, Play, Users } from "lucide-react"
+import { ArrowRight, CalendarHeart, Globe2, Map as MapIcon, MapPin, Play, Users } from "lucide-react"
 import thankYouPoster from "@/public/home/summit/nas-2026-thank-you.jpg"
 import { ScrollReveal } from "@/components/homepage/scroll-animations"
 import { VideoDialog } from "@/components/homepage/video-dialog"
@@ -36,35 +36,32 @@ export function SummitThankYouSection() {
             <div className="relative mx-auto w-full max-w-[34rem]">
               <PastelBlob className="-left-[8%] -top-[6%] w-[116%] aspect-square" />
               <div className={cn(homeUi.frame, "rounded-[2rem]")}>
-                <a
-                  href={thankYouPoster.src}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(styles.posterLink, "group relative block overflow-hidden rounded-[1.6rem]")}
+                <Link
+                  href={SUMMIT_PAGE}
+                  aria-label="Explore summit details for Nepal Accessibility Summit 2026"
+                  className={cn(styles.posterLink, "relative block overflow-hidden rounded-[1.6rem]")}
                 >
                   <Image
                     src={thankYouPoster}
                     alt="Nepal Accessibility Summit 2026 thank-you poster: “Together for an inclusive Nepal.” 500+ participants from 60+ districts, 7 provinces and 10 countries, with the logos of the summit's organizers, partners and supporting organizations."
                     placeholder="blur"
                     sizes="(max-width: 767px) calc(100vw - 40px), (max-width: 1279px) 45vw, 544px"
-                    className="h-auto w-full transition-transform duration-500 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    className="h-auto w-full"
                   />
                   <span
                     className={cn(
                       styles.zoomChip,
-                      "absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-comic text-xs font-bold shadow-md",
-                      "opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100",
+                      "mx-auto mb-9 mt-2 flex w-fit items-center gap-1.5 rounded-full px-3 py-2 font-comic text-sm font-bold shadow-md md:absolute md:right-3 md:top-3 md:m-0",
                     )}
                   >
-                    <Expand aria-hidden="true" className="size-3.5" />
-                    View full size
-                    <span className="sr-only">(opens in a new tab)</span>
+                    Explore summit details
+                    <ArrowRight aria-hidden="true" className="size-4" />
                   </span>
-                </a>
+                </Link>
               </div>
 
               <ScrollReveal animation="scale-in" delay={400}>
-                <div className="relative z-10 -mt-7 ml-4 flex md:absolute md:-bottom-7 md:-left-7 md:m-0">
+                <div className="pointer-events-none relative z-10 -mt-7 ml-4 flex md:absolute md:-bottom-7 md:-left-7 md:m-0">
                   <div className={cn(homeUi.floatCard, "flex items-center gap-3 p-3 sm:p-4")}>
                     <span className={cn(homeUi.iconCircle, HOME_TONES.sunny, "size-10 sm:size-12")}>
                       <CalendarHeart aria-hidden="true" className="size-5 sm:size-6" strokeWidth={1.8} />

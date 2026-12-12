@@ -16,8 +16,34 @@
 }
 
 .posterLink:focus-visible {
-  outline: 4px solid rgb(63 171 222 / 60%);
+  outline: 3px solid #006e9e;
   outline-offset: 3px;
+}
+
+@media (hover: hover) and (min-width: 48rem) {
+  .posterLink:not(:hover, :focus-visible) .zoomChip {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(body:not(.reduce-motion):not(.sensory-friendly)) .posterLink {
+    transition: transform 250ms ease, box-shadow 250ms ease;
+
+    & .zoomChip,
+    & .zoomChip svg {
+      transition: opacity 200ms ease, transform 250ms ease;
+    }
+
+    &:is(:hover, :focus-visible) {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 30px rgb(0 110 158 / 18%);
+    }
+
+    &:is(:hover, :focus-visible) .zoomChip svg {
+      transform: translateX(3px);
+    }
+  }
 }
 
 .zoomChip {
@@ -77,6 +103,31 @@
 
 :global(body.high-contrast) .posterLink:focus-visible {
   outline: 3px solid #000 !important;
+}
+
+/* Inverted contrast */
+:global(body.inverted-contrast) .section {
+  background: #000 !important;
+}
+
+:global(body.inverted-contrast) .zoomChip,
+:global(body.inverted-contrast) .zoomChip * {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+:global(body.inverted-contrast) .zoomChip {
+  border: 2px solid #fff !important;
+  opacity: 1 !important;
+}
+
+:global(body.inverted-contrast) .zoomChip svg {
+  stroke: #fff !important;
+  color: #fff !important;
+}
+
+:global(body.inverted-contrast) .posterLink:focus-visible {
+  outline: 3px solid #fff !important;
 }
 
 :global(body.high-contrast) .watchBtn .playBadge.playBadge {

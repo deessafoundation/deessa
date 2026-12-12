@@ -438,7 +438,7 @@ export function EventsLanding({
               ? "Events could not be loaded."
               : `${visible.length} ${period === "past" ? "past" : "upcoming"} event${
                   visible.length === 1 ? "" : "s"
-                }${filtered ? " matching your filters" : ""}`}
+                }${isFilterActive ? " matching your filters" : ""}`}
           </p>
 
           {visible.length ? (
@@ -535,7 +535,7 @@ export function EventsLanding({
               <h3 className={cn(styles.title, "text-2xl")}>
                 {unavailable
                   ? "We couldn’t load the events."
-                  : filtered
+                  : isFilterActive
                   ? "No gatherings match just yet."
                   : period === "past"
                   ? "Our shared moments will live here."
@@ -544,13 +544,13 @@ export function EventsLanding({
               <p className={cn(styles.muted, "mx-auto mt-3 max-w-lg leading-7")}>
                 {unavailable
                   ? "Refresh the page to try again, or contact us for help."
-                  : filtered
+                  : isFilterActive
                   ? "Try another event type or clear your filters to see all events."
                   : period === "past"
                   ? "Once events have taken place, you’ll find them here to look back on."
                   : "Check back for new dates, or get involved with the foundation today."}
               </p>
-              {filtered && (
+              {isFilterActive && (
                 <button
                   type="button"
                   onClick={resetFilters}
