@@ -35,7 +35,6 @@ import {
   FileText,
   Scale,
   Mic2,
-  Sparkles,
   CheckCircle2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -233,48 +232,10 @@ export function MissionVisionSection() {
 
                 <h3 className={cn(homeUi.heading, "mb-3 text-2xl sm:text-[1.875rem]")}>Our Mission</h3>
 
-                <p className="font-comic text-base sm:text-[1.0625rem] leading-relaxed text-[#143247] font-medium mb-6">
+                <p className="font-comic text-base sm:text-[1.0625rem] leading-relaxed text-[#143247] font-medium">
                   To promote the rights, acceptance, and inclusion of children with disabilities, with a particular focus
                   on autism and neurodivergent conditions, through awareness, advocacy, education, and accessible support.
                 </p>
-
-                <div className={styles.pillarGrid}>
-                  <div className={styles.pillarItem}>
-                    <div className={styles.pillarCheck} aria-hidden="true">
-                      <Shield className="size-4" strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h4 className={styles.pillarTitle}>Rights & Awareness</h4>
-                      <p className={styles.pillarText}>
-                        Dismantling stigma, championing fundamental rights, and fostering neurodiversity acceptance across communities.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={styles.pillarItem}>
-                    <div className={styles.pillarCheck} aria-hidden="true">
-                      <GraduationCap className="size-4" strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h4 className={styles.pillarTitle}>Inclusive Education</h4>
-                      <p className={styles.pillarText}>
-                        Equipping schools, teachers, and classrooms with adaptive resources and inclusive pedagogical tools.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={styles.pillarItem}>
-                    <div className={styles.pillarCheck} aria-hidden="true">
-                      <Users className="size-4" strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h4 className={styles.pillarTitle}>Family & Community Care</h4>
-                      <p className={styles.pillarText}>
-                        Offering practical guidance, therapy navigation, and empathetic peer support circles for caregivers.
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
             </article>
           </ScrollReveal>
@@ -302,48 +263,9 @@ export function MissionVisionSection() {
 
                 <h3 className={cn(homeUi.heading, "mb-3 text-2xl sm:text-[1.875rem]")}>Our Vision</h3>
 
-                <p className="font-comic text-base sm:text-[1.0625rem] leading-relaxed text-[#143247] font-medium mb-6">
-                  An inclusive society where every child is accepted, valued, and empowered to reach their full potential —
-                  living with dignity, self-confidence, and genuine belonging.
+                <p className="font-comic text-base sm:text-[1.0625rem] leading-relaxed text-[#143247] font-medium">
+                  An inclusive society where every child is accepted, valued, and empowered to reach their full potential.
                 </p>
-
-                <div className={styles.pillarGrid}>
-                  <div className={styles.pillarItem}>
-                    <div className={styles.pillarCheck} aria-hidden="true">
-                      <Globe className="size-4" strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h4 className={styles.pillarTitle}>Zero Exclusion Society</h4>
-                      <p className={styles.pillarText}>
-                        Classrooms, neighborhoods, and public spaces where differences are welcomed naturally and celebrated.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={styles.pillarItem}>
-                    <div className={styles.pillarCheck} aria-hidden="true">
-                      <Sparkles className="size-4" strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h4 className={styles.pillarTitle}>Empowered Self-Advocacy</h4>
-                      <p className={styles.pillarText}>
-                        Fostering autonomy, confidence, and self-expression so neurodivergent youth lead fulfilling, self-directed lives.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={styles.pillarItem}>
-                    <div className={styles.pillarCheck} aria-hidden="true">
-                      <Heart className="size-4" strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h4 className={styles.pillarTitle}>Universal Access & Care</h4>
-                      <p className={styles.pillarText}>
-                        Ensuring developmental resources, early intervention, and equal opportunities reach every family in need.
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
             </article>
           </ScrollReveal>
