@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
+import { verifyAdminApiRequest } from "@/lib/supabase/admin-auth-guard"
+import {
+  EVENT_PAGE_CONFIG_KEY_PREFIX,
+  mergeEventPageConfig,
+} from "@/lib/types/event-page-config"
+import { logAdminActivity } from "@/lib/audit/audit-logger"
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await verifyAdminApiRequest(["SUPER_ADMIN", "ADMIN", "EDITOR"])
+  if (!auth.success) return auth.response
+
+  try {
+    const { id } = await params
+    const key = `${EVENT_PAGE_CONFIG_KEY_PREFIX}${id}`
+    const { data, error } = await auth.supabase
+      .from("site_settings")
+      .select("value")
+      .eq("key", key)
+      .maybeSingle()
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+
+    return NextResponse.json({
+      config: mergeEventPageConfig(data?.value),
+    })
+  } catch (error) {
+    console.error("Error fetching event page config:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await verifyAdminApiRequest(["SUPER_ADMIN", "ADMIN", "EDITOR"])
+  if (!auth.success) return auth.response
+
+  try {
+    const { id } = await params
+    const body = await request.json()
+    const config = mergeEventPageConfig(body?.config ?? body)
+    const key = `${EVENT_PAGE_CONFIG_KEY_PREFIX}${id}`
+
+    const { data: existing } = await auth.supabase
+      .from("site_settings")
+      .select("id")
+      .eq("key", key)
+      .maybeSingle()
+
+    const payload = {
+      value: config as unknown as Record<string, unknown>,
+      updated_by: auth.user.id,
+      updated_at: new Date().toISOString(),
+    }
+
+    const { error } = existing
+      ? await auth.supabase.from("site_settings").update(payload).eq("key", key)
+      : await auth.supabase.from("site_settings").insert({ key, ...payload })
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+
+    // Look up event slug for targeted revalidation
+    const { data: eventRow } = await auth.supabase
+      .from("events")
+      .select("slug")
+      .eq("id", id)
+      .maybeSingle()
+
+    revalidatePath("/events")
+    if (eventRow?.slug) {
+      revalidatePath(`/events/${eventRow.slug}`)
+    }
+
+    void logAdminActivity({
+      action: "EVENT_PAGE_CONFIG_UPDATED",
+      domain: "EVENTS",
+      entityType: "site_settings",
+      entityId: key,
+      summary: `Admin updated page & highlights config for event ${id}`,
+      newData: { key, config },
+    })
+
+    return NextResponse.json({ success: true, config })
+  } catch (error) {
+    console.error("Error saving event page config:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

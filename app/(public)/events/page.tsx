@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
 import { getPageMetadata } from "@/lib/seo/page-metadata"
 import { EventsLanding, type ListingEvent } from "@/components/events/events-landing"
-import { accessibilitySummit } from "@/lib/data/accessibility-summit"
 export const revalidate = 300
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,7 +36,7 @@ export default async function EventsPage() {
   const part = (type: string) => parts.find((value) => value.type === type)?.value
   const today = `${part("year")}-${part("month")}-${part("day")}`
 
-  const listings: ListingEvent[] = [accessibilitySummit, ...(events ?? [])]
+  const listings: ListingEvent[] = [...(events ?? [])]
     .sort((a, b) => a.event_date.localeCompare(b.event_date))
   return <EventsLanding events={listings} unavailable={events === null} today={today} />
 }

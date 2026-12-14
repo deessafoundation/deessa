@@ -1,10 +1,17 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { Palette, Bell, AlertCircle, CheckCircle2, Info, Zap, Receipt, ImageIcon, Users } from "lucide-react"
+import { Palette, Bell, AlertCircle, CheckCircle2, Info, Zap, Receipt, ImageIcon, Users, Sparkles } from "lucide-react"
 
 export default function DemoIndex() {
   const demos = [
+    {
+      title: "Nepal Accessibility Summit 2026",
+      description: "Reference design for the post-summit highlights, Pokhara Declaration, and partners showcase",
+      icon: Sparkles,
+      href: "/demo/nepal-accessibility-summit-2026",
+      status: "ready"
+    },
     {
       title: "Program Page Concepts",
       description: "Compare Service, Outreach, Research and Campaign page designs with sample content",

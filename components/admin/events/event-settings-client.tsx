@@ -31,6 +31,7 @@ import {
   ToggleLeft,
   ToggleRight,
   ClipboardList,
+  LayoutTemplate,
 } from "lucide-react"
 import {
   Dialog,
@@ -49,6 +50,12 @@ import { PricingEditor } from "./pricing-editor"
 import { EventFormBuilder } from "./event-form-builder"
 import { EmailTemplateEditor } from "./email-template-editor"
 import { PartnersEditor } from "./partners-editor"
+import { EventPageConfigForm } from "./event-page-config-form"
+import {
+  PricingVisibilityControls,
+  RegistrationFormSourceControls,
+  SectionVisibilitySwitch,
+} from "./event-config-inline-controls"
 import {
   setEventStatus,
   deleteEvent,
@@ -63,6 +70,7 @@ import type {
   EventStatus,
 } from "@/lib/types/events-module"
 import type { FormSchema } from "@/lib/types/event-form-schema"
+import type { EventPageConfig } from "@/lib/types/event-page-config"
 import type { PartnerCategory, Partner, ContextPartnerDetailed } from "@/lib/types/partners"
 
 interface SettingsData {
@@ -104,6 +112,7 @@ const tabs = [
   { label: "Registration Form", id: "form-builder", icon: FormInput },
   { label: "Email Templates", id: "email-templates", icon: Mail },
   { label: "Partners", id: "partners", icon: Users },
+  { label: "Page & Highlights", id: "page-config", icon: LayoutTemplate },
   { label: "Promote", id: "promote", icon: Megaphone },
 ]
 
@@ -174,6 +183,7 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
     availablePartners: Partner[]
     linkedPartners: ContextPartnerDetailed[]
   } | null>(null)
+  const [pageConfig, setPageConfig] = useState<EventPageConfig | null>(null)
 
   useEffect(() => {
     async function fetchData() {
@@ -317,6 +327,17 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
             }
           )
           setFetchedTabs((prev) => new Set(prev).add("partners"))
+        })
+    }
+    if (activeTab === "page-config" && !fetchedTabs.has("page-config")) {
+      fetch(`/api/admin/events/${eventId}/page-config`)
+        .then((r) => r.json())
+        .then((res) => {
+          if (res.config) setPageConfig(res.config)
+          setFetchedTabs((prev) => new Set(prev).add("page-config"))
+        })
+        .catch(() => {
+          setFetchedTabs((prev) => new Set(prev).add("page-config"))
         })
     }
   }, [activeTab, data, eventId, emailTemplatesVersion, fetchedTabs])
@@ -492,40 +513,138 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1 lg:max-w-xl">
           <div className="flex items-center gap-2 mb-1">
             <Link
               href={`/admin/events/${event.id}`}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+              className="group text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
             >
-              ← Back to Registrations
+              <span className="inline-block transition-transform duration-150 group-hover:-translate-x-0.5">←</span>
+              Back to Registrations
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">{event.title}</h1>
-            <Badge className={cn("text-xs font-semibold px-2.5 py-0.5", statusColors[event.status])}>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground break-words">{event.title}</h1>
+            <Badge className={cn("text-xs font-semibold px-2.5 py-0.5 shrink-0", statusColors[event.status])}>
               {statusLabels[event.status]}
             </Badge>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground capitalize">{event.category}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/admin/events/${event.id}`}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-all shadow-xs"
+
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="group h-8 gap-1.5 text-xs transition-all duration-150 hover:border-primary/40 hover:bg-primary/5 active:scale-[0.97]"
           >
-            <Users className="size-4" />
-            Registrations ({stats.total})
-          </Link>
+            <Link href={`/admin/events/${event.id}`}>
+              <Users className="size-3.5 text-muted-foreground transition-colors duration-150 group-hover:text-primary" />
+              Registrations ({stats.total})
+            </Link>
+          </Button>
           {event.status === "published" && (
-            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs sm:text-sm">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="group h-8 gap-1.5 text-xs transition-all duration-150 hover:border-foreground/25 hover:bg-muted/80 active:scale-[0.97]"
+            >
               <Link href={`/events/${event.slug}`} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="size-3.5 text-muted-foreground" />
+                <ExternalLink className="size-3.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
                 View Public
               </Link>
             </Button>
           )}
+
+          <div className="hidden sm:block h-5 w-px bg-border mx-0.5" aria-hidden="true" />
+
+          {(event.status === "draft" || event.status === "disabled") && (
+            <Button
+              size="sm"
+              onClick={() => handleStatusChange("published")}
+              disabled={isLoading !== null}
+              className="group h-8 gap-1.5 text-xs bg-emerald-600 text-white transition-all duration-150 hover:-translate-y-px hover:bg-emerald-700 hover:shadow-sm active:translate-y-0 active:scale-[0.97] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            >
+              {isLoading === "published" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Eye className="size-3.5 transition-transform duration-150 group-hover:scale-110" />
+              )}
+              {event.status === "draft" ? "Publish" : "Re-enable"}
+            </Button>
+          )}
+
+          {event.status === "published" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleStatusChange("disabled")}
+              disabled={isLoading !== null}
+              className="group h-8 gap-1.5 text-xs transition-all duration-150 hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-800 active:scale-[0.97] dark:hover:border-amber-800/60 dark:hover:bg-amber-950/30 dark:hover:text-amber-300"
+            >
+              {isLoading === "disabled" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Pause className="size-3.5 text-amber-600 transition-transform duration-150 group-hover:scale-110 dark:text-amber-400" />
+              )}
+              Disable
+            </Button>
+          )}
+
+          {(event.status === "published" || event.status === "disabled") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setArchiveDialogOpen(true)}
+              disabled={isLoading !== null}
+              className="group h-8 gap-1.5 text-xs transition-all duration-150 hover:border-slate-300 hover:bg-muted/80 active:scale-[0.97] dark:hover:border-slate-700"
+            >
+              <Archive className="size-3.5 text-muted-foreground transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+              Archive
+            </Button>
+          )}
+
+          {event.status === "archived" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleStatusChange("draft")}
+              disabled={isLoading !== null}
+              className="group h-8 gap-1.5 text-xs transition-all duration-150 hover:border-slate-300 hover:bg-muted/80 active:scale-[0.97] dark:hover:border-slate-700"
+            >
+              {isLoading === "draft" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="size-3.5 text-muted-foreground transition-transform duration-200 group-hover:-rotate-45 group-hover:text-foreground" />
+              )}
+              Restore
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDuplicateDialogOpen(true)}
+            disabled={isLoading !== null}
+            className="group h-8 gap-1.5 text-xs transition-all duration-150 hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-[0.97]"
+          >
+            <Copy className="size-3.5 text-muted-foreground transition-all duration-150 group-hover:scale-110 group-hover:text-primary" />
+            Duplicate
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDeleteDialogOpen(true)}
+            disabled={isLoading !== null}
+            className="group h-8 gap-1.5 text-xs border-rose-200 text-rose-600 transition-all duration-150 hover:-translate-y-px hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 hover:shadow-xs active:translate-y-0 active:scale-[0.97] dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
+          >
+            <Trash2 className="size-3.5 transition-transform duration-150 group-hover:scale-110 group-hover:-rotate-6" />
+            Delete
+          </Button>
         </div>
       </div>
 
@@ -672,16 +791,32 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
           />
         )}
         {activeTab === "media" && (
-          <EventMediaForm
-            event={event}
-            onSave={(updates) => setData((prev) => prev ? { ...prev, event: { ...prev.event, ...updates } } : prev)}
-          />
+          <>
+            <SectionVisibilitySwitch
+              eventId={eventId}
+              field="show_gallery_section"
+              title="Show Gallery on Public Page"
+              description="Toggle whether the photo gallery section appears on the public event page."
+            />
+            <EventMediaForm
+              event={event}
+              onSave={(updates) => setData((prev) => prev ? { ...prev, event: { ...prev.event, ...updates } } : prev)}
+            />
+          </>
         )}
         {activeTab === "location" && (
-          <EventLocationForm
-            event={event}
-            onSave={(updates) => setData((prev) => prev ? { ...prev, event: { ...prev.event, ...updates } } : prev)}
-          />
+          <>
+            <SectionVisibilitySwitch
+              eventId={eventId}
+              field="show_venue_map"
+              title="Show Venue Map on Public Page"
+              description="Toggle whether the embedded Google Map section appears on the public event page."
+            />
+            <EventLocationForm
+              event={event}
+              onSave={(updates) => setData((prev) => prev ? { ...prev, event: { ...prev.event, ...updates } } : prev)}
+            />
+          </>
         )}
         {activeTab === "agenda" && (
           fetchedTabs.has("agenda") ? (
@@ -718,11 +853,14 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         )}
         {activeTab === "pricing" && (
           fetchedTabs.has("pricing") ? (
-            <PricingEditor
-              eventId={eventId}
-              ticketTypes={pricingItems}
-              isFree={event.is_free}
-            />
+            <>
+              <PricingVisibilityControls eventId={eventId} />
+              <PricingEditor
+                eventId={eventId}
+                ticketTypes={pricingItems}
+                isFree={event.is_free}
+              />
+            </>
           ) : (
             <div className="space-y-6 animate-pulse">
               <div className="flex items-center justify-between">
@@ -755,6 +893,7 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
           )
         )}
         <div className={activeTab === "form-builder" ? "" : "hidden"}>
+          <RegistrationFormSourceControls eventId={eventId} />
           {formSchemaLoaded && formSchema ? (
             <EventFormBuilder
               key={formSchema.version}
@@ -819,6 +958,12 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         )}
         {activeTab === "partners" && (
           <div>
+            <SectionVisibilitySwitch
+              eventId={eventId}
+              field="show_partners"
+              title="Show Partners on Public Page"
+              description="Toggle whether linked partners & collaborators appear on the public event page."
+            />
             {!partnersData ? (
               <div className="space-y-4 animate-pulse">
                 <div className="h-40 w-full rounded-lg bg-muted" />
@@ -837,6 +982,22 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
                     return next
                   })
                 }}
+              />
+            )}
+          </div>
+        )}
+        {activeTab === "page-config" && (
+          <div>
+            {!pageConfig ? (
+              <div className="space-y-4 animate-pulse">
+                <div className="h-24 w-full rounded-lg bg-muted" />
+                <div className="h-48 w-full rounded-lg bg-muted" />
+              </div>
+            ) : (
+              <EventPageConfigForm
+                eventId={eventId}
+                initialConfig={pageConfig}
+                onSaved={(updated) => setPageConfig(updated)}
               />
             )}
           </div>
@@ -959,119 +1120,6 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
           </Card>
         )}
       </div>
-
-      {/* Quick Actions */}
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-border bg-muted/30 px-4 sm:px-6 py-3.5 sm:py-4">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
-            <Badge variant="secondary" className={statusColors[event.status]}>
-              {statusLabels[event.status]}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {/* Publish / Re-enable */}
-            {(event.status === "draft" || event.status === "disabled") && (
-              <button
-                onClick={() => handleStatusChange("published")}
-                disabled={isLoading !== null}
-                className="group flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:bg-emerald-500/15 hover:shadow-xs disabled:opacity-60 disabled:hover:translate-y-0 w-full"
-              >
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-colors">
-                  {isLoading === "published" ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4 transition-transform group-hover:scale-110" />}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{event.status === "draft" ? "Publish" : "Re-enable"}</p>
-                  <p className="text-xs text-emerald-600/80 dark:text-emerald-400/80 truncate">{event.status === "draft" ? "Make event live" : "Restore event"}</p>
-                </div>
-              </button>
-            )}
-
-            {/* Disable */}
-            {event.status === "published" && (
-              <button
-                onClick={() => handleStatusChange("disabled")}
-                disabled={isLoading !== null}
-                className="group flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:bg-amber-500/15 hover:shadow-xs disabled:opacity-60 disabled:hover:translate-y-0 w-full"
-              >
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 transition-colors">
-                  {isLoading === "disabled" ? <Loader2 className="size-4 animate-spin" /> : <Pause className="size-4 transition-transform group-hover:scale-110" />}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-amber-700 dark:text-amber-400">Disable</p>
-                  <p className="text-xs text-amber-600/80 dark:text-amber-400/80 truncate">Take event offline</p>
-                </div>
-              </button>
-            )}
-
-            {/* Archive */}
-            {(event.status === "published" || event.status === "disabled") && (
-              <button
-                onClick={() => setArchiveDialogOpen(true)}
-                disabled={isLoading !== null}
-                className="group flex items-center gap-3 rounded-xl border border-slate-500/20 bg-slate-500/10 px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:bg-slate-500/15 hover:shadow-xs disabled:opacity-60 disabled:hover:translate-y-0 w-full"
-              >
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-500/15 text-slate-600 dark:text-slate-400 transition-colors">
-                  <Archive className="size-4 transition-transform group-hover:scale-110" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-700 dark:text-slate-300">Archive</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Hide from listings</p>
-                </div>
-              </button>
-            )}
-
-            {/* Restore from archived */}
-            {event.status === "archived" && (
-              <button
-                onClick={() => handleStatusChange("draft")}
-                disabled={isLoading !== null}
-                className="group flex items-center gap-3 rounded-xl border border-slate-500/20 bg-slate-500/10 px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:bg-slate-500/15 hover:shadow-xs disabled:opacity-60 disabled:hover:translate-y-0 w-full"
-              >
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-500/15 text-slate-600 dark:text-slate-400 transition-colors">
-                  {isLoading === "draft" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4 transition-transform group-hover:scale-110" />}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-700 dark:text-slate-300">Restore</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Back to draft</p>
-                </div>
-              </button>
-            )}
-
-            {/* Duplicate */}
-            <button
-              onClick={() => setDuplicateDialogOpen(true)}
-              disabled={isLoading !== null}
-              className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:bg-primary/10 hover:shadow-xs disabled:opacity-60 disabled:hover:translate-y-0 w-full"
-            >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors">
-                <Copy className="size-4 transition-transform group-hover:scale-110" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-primary">Duplicate</p>
-                <p className="text-xs text-primary/70 truncate">Create a copy</p>
-              </div>
-            </button>
-
-            {/* Delete */}
-            <button
-              onClick={() => setDeleteDialogOpen(true)}
-              disabled={isLoading !== null}
-              className="group flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:bg-rose-500/15 hover:shadow-xs disabled:opacity-60 disabled:hover:translate-y-0 w-full"
-            >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 transition-colors">
-                <Trash2 className="size-4 transition-transform group-hover:scale-110" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-rose-700 dark:text-rose-400">Delete</p>
-                <p className="text-xs text-rose-600/80 dark:text-rose-400/80 truncate">Permanent removal</p>
-              </div>
-            </button>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* ── Archive Modal ── */}
       <Dialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
