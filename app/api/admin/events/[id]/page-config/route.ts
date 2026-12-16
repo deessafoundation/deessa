@@ -6,6 +6,7 @@ import {
   mergeEventPageConfig,
 } from "@/lib/types/event-page-config"
 import { logAdminActivity } from "@/lib/audit/audit-logger"
+import { DECLARATION_BUCKET, DECLARATION_LANGUAGES, documentFilename } from "@/lib/types/event-declaration"
 
 export async function GET(
   _request: Request,
@@ -46,7 +47,33 @@ export async function PUT(
   try {
     const { id } = await params
     const body = await request.json()
-    const config = mergeEventPageConfig(body?.config ?? body)
+    const input = body?.config ?? body
+    const config = mergeEventPageConfig(input)
+    const { declaration } = config
+    if (input?.declaration?.background_url && !declaration.background_url) {
+      return NextResponse.json({ error: "Upload the declaration background to Event Images." }, { status: 400 })
+    }
+    if (input?.declaration?.pdf_url && !declaration.pdf_url) {
+      return NextResponse.json({ error: "Use a valid web URL or site path for each declaration link." }, { status: 400 })
+    }
+    const folder = auth.supabase.storage.from(DECLARATION_BUCKET).getPublicUrl(id + "/").data.publicUrl
+    for (const { key, label } of DECLARATION_LANGUAGES) {
+      const raw = input?.declaration?.[key]
+      const formats = declaration[key]
+      if (raw?.online_url && !formats.online_url) {
+        return NextResponse.json({ error: `Enter a valid reading link for ${label}.` }, { status: 400 })
+      }
+      if (
+        (raw?.files != null && (!Array.isArray(raw.files) || raw.files.length !== formats.files.length)) ||
+        formats.files.some((file) => !file.url.startsWith(folder))
+      ) {
+        return NextResponse.json({ error: `Each ${label} download needs an event file and a filename.` }, { status: 400 })
+      }
+    }
+    declaration.download_filename = documentFilename(
+      typeof declaration.download_filename === "string" ? declaration.download_filename : "",
+      true
+    )
     const key = `${EVENT_PAGE_CONFIG_KEY_PREFIX}${id}`
 
     const { data: existing } = await auth.supabase

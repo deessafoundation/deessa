@@ -114,6 +114,13 @@ const nextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=()',
           },
+        ],
+      },
+      {
+        // The declaration reader sets a stricter, format-specific policy for uploaded documents.
+        // A global CSP on that route would replace its HTML sandbox.
+        source: '/:path((?!api/events/declaration/).*)',
+        headers: [
           {
             // Stripe needs its js.stripe.com script and a frame for 3-D Secure.
             // 'unsafe-inline'/'unsafe-eval' remain for Next.js's inline runtime;

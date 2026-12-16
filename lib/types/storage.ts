@@ -49,6 +49,7 @@ export const KNOWN_APPLICATION_BUCKETS: StorageBucketInfo[] = [
   { id: "testimonials", name: "testimonials", label: "Testimonials", category: "content", isPublic: true },
   { id: "conference-uploads", name: "conference-uploads", label: "Conference Uploads", category: "content", isPublic: true },
   { id: "event-uploads", name: "event-uploads", label: "Event Uploads", category: "content", isPublic: true },
+  { id: "event-declarations", name: "event-declarations", label: "Event Declarations", category: "content", isPublic: true },
   { id: "videos", name: "videos", label: "Videos", category: "content", isPublic: true },
   { id: "intro-videos", name: "intro-videos", label: "Intro Videos", category: "content", isPublic: true },
 
@@ -87,6 +88,7 @@ export function getMimeTypeFromExtension(filename: string): string {
 
   // Documents
   if (ext === "pdf") return "application/pdf"
+  if (ext === "epub") return "application/epub+zip"
   if (ext === "doc") return "application/msword"
   if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   if (ext === "xls") return "application/vnd.ms-excel"

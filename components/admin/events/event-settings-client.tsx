@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -146,7 +146,28 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
     return () => window.removeEventListener("popstate", handlePopState)
   }, [])
 
+  const activeTabButton = useRef<HTMLButtonElement>(null)
+  const [pagePending, setPagePending] = useState(false)
+  useEffect(() => {
+    const button = activeTabButton.current
+    const list = button?.parentElement
+    if (!button || !list) return
+    function revealActiveTab() {
+      const tabRect = button!.getBoundingClientRect()
+      const listRect = list!.getBoundingClientRect()
+      if (tabRect.left < listRect.left || tabRect.right > listRect.right - 20) {
+        list!.scrollLeft += tabRect.left - listRect.left - (listRect.width - tabRect.width) / 2
+      }
+    }
+    const observer = new ResizeObserver(revealActiveTab)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [activeTab, loading])
+
   const handleTabChange = (newTab: string) => {
+    if (newTab === activeTab) return
+    if (activeTab === "page-config" && pagePending &&
+        !window.confirm("Leave Page & highlights and discard unsaved changes?")) return
     setActiveTab(newTab)
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href)
@@ -329,18 +350,30 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
           setFetchedTabs((prev) => new Set(prev).add("partners"))
         })
     }
-    if (activeTab === "page-config" && !fetchedTabs.has("page-config")) {
-      fetch(`/api/admin/events/${eventId}/page-config`)
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.config) setPageConfig(res.config)
-          setFetchedTabs((prev) => new Set(prev).add("page-config"))
-        })
-        .catch(() => {
-          setFetchedTabs((prev) => new Set(prev).add("page-config"))
-        })
-    }
   }, [activeTab, data, eventId, emailTemplatesVersion, fetchedTabs])
+
+  // Other settings tabs can update the same page config. Refresh it on entry.
+  const [pageLoadFailed, setPageLoadFailed] = useState(false)
+  useEffect(() => {
+    if (activeTab !== "page-config") {
+      setPageConfig(null)
+      setPageLoadFailed(false)
+      setPagePending(false)
+      return
+    }
+    if (pageLoadFailed) return
+    const controller = new AbortController()
+    fetch(`/api/admin/events/${eventId}/page-config`, { signal: controller.signal })
+      .then((response) => response.json())
+      .then((result) => {
+        if (!result.config) throw new Error("Page settings unavailable")
+        if (!controller.signal.aborted) setPageConfig(result.config)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPageLoadFailed(true)
+      })
+    return () => controller.abort()
+  }, [activeTab, eventId, pageLoadFailed])
 
   async function handleStatusChange(newStatus: EventStatus) {
     if (!data) return
@@ -756,13 +789,15 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
       </div>
 
       {/* Subtabs Bar */}
-      <Card className="border-border shadow-xs">
+      <Card className="border-border py-0 shadow-xs">
         <CardContent className="p-2 sm:p-4">
           <div className="relative">
             <div className="flex gap-1.5 rounded-xl bg-muted p-1 overflow-x-auto scrollbar-none snap-x touch-pan-x">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
+                  ref={activeTab === tab.id ? activeTabButton : undefined}
+                  aria-current={activeTab === tab.id ? "page" : undefined}
                   onClick={() => handleTabChange(tab.id)}
                   className={cn(
                     "flex shrink-0 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-all whitespace-nowrap snap-start",
@@ -988,7 +1023,12 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         )}
         {activeTab === "page-config" && (
           <div>
-            {!pageConfig ? (
+            {pageLoadFailed ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+                Couldn’t load page settings.
+                <Button variant="outline" size="sm" onClick={() => setPageLoadFailed(false)}>Try again</Button>
+              </div>
+            ) : !pageConfig ? (
               <div className="space-y-4 animate-pulse">
                 <div className="h-24 w-full rounded-lg bg-muted" />
                 <div className="h-48 w-full rounded-lg bg-muted" />
@@ -996,7 +1036,9 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
             ) : (
               <EventPageConfigForm
                 eventId={eventId}
+                eventSlug={event.slug}
                 initialConfig={pageConfig}
+                onPendingChange={setPagePending}
                 onSaved={(updated) => setPageConfig(updated)}
               />
             )}

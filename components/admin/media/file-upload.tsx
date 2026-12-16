@@ -26,6 +26,7 @@ interface FileUploadProps {
   bucket: string
   onUpload: (url: string) => void
   accept?: string
+  fileTypesLabel?: string
   currentUrl?: string
   label?: string
   maxSizeMB?: number
@@ -40,6 +41,7 @@ export function FileUpload({
   bucket,
   onUpload,
   accept = "image/*",
+  fileTypesLabel,
   currentUrl,
   label = "Upload File",
   maxSizeMB = 5,
@@ -356,7 +358,7 @@ export function FileUpload({
                   )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Supports {fileTypesText} up to {maxSizeMB} MB
+                  Supports {fileTypesLabel ?? fileTypesText} up to {maxSizeMB} MB
                 </p>
               </div>
             </>
