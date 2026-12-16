@@ -15,6 +15,7 @@ import {
   Ticket,
   CheckCircle2,
   Sparkles,
+  Sun,
   ExternalLink,
   CalendarDays,
   ImageOff,
@@ -34,6 +35,8 @@ import { createClient as createStaticClient } from "@/lib/supabase/static"
 import type { EventModuleEvent, EventAgendaItem } from "@/lib/types/events-module"
 import type { StatTone } from "@/lib/types/event-page-config"
 import { getEventPageConfig } from "@/lib/data/event-page-config"
+import { declarationBackground, documentDownloadUrl, SUMMIT_DECLARATION_SUMMARY, SUMMIT_SLUG } from "@/lib/types/event-declaration"
+import { DeclarationFormatsPanel } from "@/components/events/declaration-formats-panel"
 import { ShareEventButton } from "@/components/events/share-event-button"
 import { EventGallery } from "@/components/events/event-gallery"
 import { FlyerLightbox } from "@/components/events/flyer-lightbox"
@@ -293,13 +296,18 @@ export default async function EventDetailPage({
       (pageConfig.show_payment_qr === "auto" && !isRegistrationClosed))
 
   const hasDeclaration = pageConfig.declaration.enabled && Boolean(pageConfig.declaration.title)
+  const { declaration } = pageConfig
+  const originalFilename = declaration.download_filename || "Declaration.pdf"
+  const background = declarationBackground(slug, declaration)
+  const summit = slug === SUMMIT_SLUG
+  const summary = declaration.summary?.trim() || (summit ? SUMMIT_DECLARATION_SUMMARY : "")
   const hasStats = pageConfig.stats.enabled && pageConfig.stats.items.length > 0
   const hasCorePillars = pageConfig.core_pillars.enabled && pageConfig.core_pillars.items.length > 0
   const hasGlimpses =
     pageConfig.glimpses.enabled &&
     (pageConfig.glimpses.video.enabled || pageConfig.glimpses.flyer.enabled)
 
-  const hasPhotosUrl = Boolean(pageConfig.glimpses.photos_card.url?.trim())
+  const hasPhotosUrl = pageConfig.glimpses.photos_card.enabled && Boolean(pageConfig.glimpses.photos_card.url?.trim())
 
   const useExternalRegistration =
     pageConfig.registration_cta.mode === "external" &&
@@ -1031,63 +1039,75 @@ export default async function EventDetailPage({
         <section
           id="event-declaration"
           aria-labelledby="declaration-heading"
-          className={cn(styles.tintedSection, "mt-16 px-4 py-14 sm:px-8 sm:py-20")}
+          className={cn(styles.tintedSection, "scroll-mt-20 py-9")}
         >
-          <div className="mx-auto max-w-7xl space-y-12">
-            <div className={cn(styles.declarationBanner, "rounded-3xl border border-white/10 p-7 sm:p-10 lg:p-12 shadow-sm")}>
-              <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-                <div className="max-w-2xl">
-                  {pageConfig.declaration.badge_text && (
+          <div className="mx-auto max-w-7xl space-y-5 px-4 md:space-y-6 md:px-8">
+            <div className={cn(styles.declarationBanner, "relative isolate overflow-hidden rounded-[1.25rem] p-5 sm:px-8 sm:py-6")}>
+              {background && (
+                <div className={cn(styles.declarationScene, "absolute inset-y-0 right-0 -z-10 w-full lg:w-[58%]")} aria-hidden="true">
+                  <Image
+                    src={background}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1280px) 706px, (min-width: 1024px) 58vw, 100vw"
+                    className="object-cover object-[78%_top]"
+                  />
+                </div>
+              )}
+              <div className="space-y-4 [overflow-wrap:anywhere] lg:max-w-[64%]">
+                <div>
+                  {declaration.badge_text && (
                     <span className={styles.declarationBadge}>
-                      <Sparkles className="size-4 shrink-0" aria-hidden="true" />
-                      <span>{pageConfig.declaration.badge_text}</span>
+                      <Sun className="size-5 shrink-0" aria-hidden="true" />
+                      <span>{declaration.badge_text}</span>
                     </span>
                   )}
-                  <h2 id="declaration-heading" className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.5rem]">
-                    {pageConfig.declaration.title}
+                  <h2 id="declaration-heading" className="mt-3 text-[clamp(1.5rem,6.8vw,2.5rem)] leading-[1.15] font-extrabold tracking-tight text-white">
+                    {declaration.title}
                   </h2>
-                  {pageConfig.declaration.nepali_title && (
-                    <p lang="ne" className={cn(styles.declarationSubtitle, "mt-2 text-lg font-semibold sm:text-xl")}>
-                      {pageConfig.declaration.nepali_title}
+                  {declaration.nepali_title && (
+                    <p lang="ne" className={cn(styles.declarationSubtitle, "mt-1.5 text-xl leading-snug font-semibold sm:text-2xl")}>
+                      {declaration.nepali_title}
                     </p>
                   )}
-                  {pageConfig.declaration.summary && (
-                    <p className={cn(styles.declarationBody, "mt-4 max-w-[62ch] text-base leading-[1.7] sm:text-[17px]")}>
-                      {pageConfig.declaration.summary}
+                  {summary && (
+                    <p className={cn(styles.declarationBody, "mt-2 text-base leading-relaxed")}>
+                      {summary}
                     </p>
                   )}
                 </div>
 
-                {pageConfig.declaration.pdf_url && (
-                  <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row lg:flex-col">
+                {declaration.pdf_url && (
+                  <div className="flex flex-col flex-wrap gap-3 sm:flex-row">
                     <a
-                      href={pageConfig.declaration.pdf_url}
+                      href={declaration.pdf_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={cn(
                         styles.bannerPrimaryBtn,
-                        "inline-flex min-h-12 items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-7 py-3 text-sm font-bold transition-colors sm:text-base"
+                        "inline-flex min-h-12 max-w-full items-center justify-center gap-2.5 rounded-full px-4 py-2.5 text-center text-[0.9375rem] font-bold sm:px-6"
                       )}
                     >
-                      <FileText className="size-4 shrink-0" aria-hidden="true" />
-                      <span>Read Full Declaration</span>
-                      <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+                      <FileText className="size-5 shrink-0" aria-hidden="true" />
+                      <span>Read Full Declaration<span className="sr-only"> (original PDF, opens in a new tab)</span></span>
+                      <ArrowUpRight className="size-5 shrink-0" aria-hidden="true" />
                     </a>
                     <a
-                      href={pageConfig.declaration.pdf_url}
-                      download={pageConfig.declaration.download_filename || "Declaration.pdf"}
+                      href={documentDownloadUrl(declaration.pdf_url, originalFilename)}
+                      download={originalFilename}
                       className={cn(
                         styles.bannerSecondaryBtn,
-                        "inline-flex min-h-12 items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-7 py-3 text-sm font-bold transition-colors sm:text-base"
+                        "inline-flex min-h-12 max-w-full items-center justify-center gap-2.5 rounded-full px-4 py-2.5 text-center text-[0.9375rem] font-bold sm:px-6"
                       )}
                     >
-                      <Download className="size-4 shrink-0" aria-hidden="true" />
-                      <span>Download PDF</span>
+                      <Download className="size-5 shrink-0" aria-hidden="true" />
+                      <span>Download PDF<span className="sr-only"> (original declaration)</span></span>
                     </a>
                   </div>
                 )}
               </div>
             </div>
+            <DeclarationFormatsPanel eventTitle={displayTitle} declaration={declaration} summit={summit} />
           </div>
         </section>
       )}
@@ -1188,7 +1208,7 @@ export default async function EventDetailPage({
                 <EventGallery
                   images={event.gallery}
                   eventTitle={event.title}
-                  albumUrl={pageConfig.glimpses.photos_card.url}
+                  albumUrl={hasPhotosUrl ? pageConfig.glimpses.photos_card.url : ""}
                   albumLabel={pageConfig.glimpses.photos_card.button_label || "See All Photos"}
                 />
 
@@ -1227,7 +1247,7 @@ export default async function EventDetailPage({
                     <Camera className="size-6" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-base font-bold text-slate-900">Event Photo Album</p>
+                    <p className="text-base font-bold text-slate-900">{pageConfig.glimpses.photos_card.title || "Event Photo Album"}</p>
                     <p className="text-sm text-slate-600">
                       Browse and download high-resolution photographs from this event.
                     </p>

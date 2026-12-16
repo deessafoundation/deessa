@@ -1,3 +1,10 @@
+import {
+  documentUrl,
+  normalizeDeclarationBackground,
+  normalizeDeclarationFormats,
+  type DeclarationFormats,
+} from "./event-declaration"
+
 export type VisibilityMode = "auto" | "show" | "hide"
 export type HeroLayoutMode = "overlay" | "editorial_poster"
 export type StatTone = "sky" | "sunny" | "mint" | "lavender"
@@ -64,6 +71,10 @@ export interface EventPageConfig {
     summary: string
     pdf_url: string
     download_filename: string
+    background_url: string | null
+    hide_background: boolean
+    formats: DeclarationFormats
+    nepali_formats: DeclarationFormats
     principles_eyebrow: string
     principles_title: string
     guiding_principles: string[]
@@ -146,6 +157,10 @@ export const DEFAULT_EVENT_PAGE_CONFIG: EventPageConfig = {
     summary: "",
     pdf_url: "",
     download_filename: "Declaration.pdf",
+    background_url: null,
+    hide_background: false,
+    formats: normalizeDeclarationFormats(),
+    nepali_formats: normalizeDeclarationFormats(),
     principles_eyebrow: "Guiding Principles",
     principles_title: "Key principles grounding our commitment",
     guiding_principles: [],
@@ -215,6 +230,11 @@ export function mergeEventPageConfig(raw: unknown): EventPageConfig {
     declaration: {
       ...DEFAULT_EVENT_PAGE_CONFIG.declaration,
       ...(r.declaration || {}),
+      pdf_url: documentUrl(r.declaration?.pdf_url),
+      hide_background: r.declaration?.hide_background === true,
+      background_url: normalizeDeclarationBackground(r.declaration?.background_url),
+      formats: normalizeDeclarationFormats(r.declaration?.formats),
+      nepali_formats: normalizeDeclarationFormats(r.declaration?.nepali_formats),
       guiding_principles: Array.isArray(r.declaration?.guiding_principles)
         ? r.declaration.guiding_principles
         : [],
