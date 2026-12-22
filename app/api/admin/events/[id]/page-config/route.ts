@@ -18,18 +18,25 @@ export async function GET(
   try {
     const { id } = await params
     const key = `${EVENT_PAGE_CONFIG_KEY_PREFIX}${id}`
-    const { data, error } = await auth.supabase
-      .from("site_settings")
-      .select("value")
-      .eq("key", key)
-      .maybeSingle()
+    const [{ data, error }, { data: eventRow }] = await Promise.all([
+      auth.supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", key)
+        .maybeSingle(),
+      auth.supabase
+        .from("events")
+        .select("slug")
+        .eq("id", id)
+        .maybeSingle(),
+    ])
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
     return NextResponse.json({
-      config: mergeEventPageConfig(data?.value),
+      config: mergeEventPageConfig(data?.value, eventRow?.slug),
     })
   } catch (error) {
     console.error("Error fetching event page config:", error)

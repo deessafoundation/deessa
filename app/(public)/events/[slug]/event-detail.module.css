@@ -398,6 +398,12 @@
   color: #ffffff;
 }
 
+.featuredBadge {
+  background-color: #eff6ff;
+  color: var(--ev-teal);
+  border: 1px solid #bfdbfe;
+}
+
 .flyerChip {
   background-color: rgba(15, 23, 42, 0.85);
   color: #ffffff;
@@ -485,7 +491,7 @@
   color: #ffff00 !important;
 }
 
-:global(body.high-contrast) .page :is(.statIcon, .principleNumber, .agendaNumber, .photosIconBox, .categoryBadge, .accentBar) {
+:global(body.high-contrast) .page :is(.statIcon, .principleNumber, .agendaNumber, .photosIconBox, .categoryBadge, .accentBar, .featuredBadge) {
   background-color: #000000 !important;
   color: #ffffff !important;
   border: 1px solid #ffffff !important;
@@ -545,7 +551,7 @@
   color: #000000 !important;
 }
 
-:global(body.inverted-contrast) .page :is(.statIcon, .principleNumber, .agendaNumber, .photosIconBox, .categoryBadge, .accentBar) {
+:global(body.inverted-contrast) .page :is(.statIcon, .principleNumber, .agendaNumber, .photosIconBox, .categoryBadge, .accentBar, .featuredBadge) {
   background-color: #ffffff !important;
   color: #000000 !important;
   border: 1px solid #000000 !important;

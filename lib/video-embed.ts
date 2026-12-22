@@ -4,7 +4,7 @@
  * Anything else is returned as `external`, so callers can fall back to a plain link.
  */
 export type VideoEmbed =
-  | { kind: "iframe"; src: string; source: "drive" | "youtube"; openUrl: string }
+  | { kind: "iframe"; src: string; source: "drive" | "youtube"; openUrl: string; thumbnailUrl?: string }
   | { kind: "file"; src: string; openUrl: string }
   | { kind: "external"; openUrl: string }
 
@@ -50,6 +50,7 @@ export function getVideoEmbed(rawUrl: string | undefined | null): VideoEmbed | n
         source: "youtube",
         src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`,
         openUrl: `https://www.youtube.com/watch?v=${id}`,
+        thumbnailUrl: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
       }
     }
   }

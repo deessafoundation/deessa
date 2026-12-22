@@ -42,6 +42,7 @@ import { EventGallery } from "@/components/events/event-gallery"
 import { FlyerLightbox } from "@/components/events/flyer-lightbox"
 import { PartnersDisplay, PartnersDisplaySkeleton } from "@/components/shared/partners-display"
 import { VideoDialog } from "@/components/homepage/video-dialog"
+import { getVideoEmbed } from "@/lib/video-embed"
 import { generateSEOMetadata, extractExcerpt, getOGImageUrl } from "@/lib/seo/metadata-utils"
 import { StructuredData } from "@/components/seo/structured-data"
 import { getEventStructuredData, getBreadcrumbStructuredData } from "@/lib/seo/structured-data"
@@ -220,6 +221,13 @@ function SafeImage({
   )
 }
 
+function resolveVideoPoster(poster: string | undefined, url: string | undefined): string {
+  const trimmed = poster?.trim()
+  if (trimmed) return trimmed
+  const embed = getVideoEmbed(url)
+  return embed?.kind === "iframe" && embed.thumbnailUrl ? embed.thumbnailUrl : ""
+}
+
 function formatDate(dateString: string) {
   return new Date(dateString).toLocaleDateString("en-US", {
     weekday: "long",
@@ -249,7 +257,7 @@ export default async function EventDetailPage({
   const [agenda, ticketTypes, pageConfig] = await Promise.all([
     getAgenda(event.id),
     getTicketTypes(event.id),
-    getEventPageConfig(event.id),
+    getEventPageConfig(event.id, event.slug),
   ])
 
   const pricedTickets = ticketTypes.filter((t) => !t.price_tbd)
@@ -303,9 +311,17 @@ export default async function EventDetailPage({
   const summary = declaration.summary?.trim() || (summit ? SUMMIT_DECLARATION_SUMMARY : "")
   const hasStats = pageConfig.stats.enabled && pageConfig.stats.items.length > 0
   const hasCorePillars = pageConfig.core_pillars.enabled && pageConfig.core_pillars.items.length > 0
+  const featuredVideo = pageConfig.glimpses.featured_video
+  const featuredVideoPoster = resolveVideoPoster(featuredVideo.poster, featuredVideo.url)
+  const shortVideoPoster = resolveVideoPoster(pageConfig.glimpses.video.poster, pageConfig.glimpses.video.url)
+  const hasFeaturedVideo =
+    featuredVideo.enabled && Boolean(featuredVideo.url?.trim())
+  const hasShortVideo =
+    pageConfig.glimpses.video.enabled && Boolean(pageConfig.glimpses.video.url?.trim())
+  const hasFlyer =
+    pageConfig.glimpses.flyer.enabled && Boolean(pageConfig.glimpses.flyer.image_url?.trim())
   const hasGlimpses =
-    pageConfig.glimpses.enabled &&
-    (pageConfig.glimpses.video.enabled || pageConfig.glimpses.flyer.enabled)
+    pageConfig.glimpses.enabled && (hasFeaturedVideo || hasShortVideo || hasFlyer)
 
   const hasPhotosUrl = pageConfig.glimpses.photos_card.enabled && Boolean(pageConfig.glimpses.photos_card.url?.trim())
 
@@ -1130,22 +1146,83 @@ export default async function EventDetailPage({
               )}
             </div>
 
-            {(pageConfig.glimpses.video.enabled || pageConfig.glimpses.flyer.enabled) && (
+            {hasFeaturedVideo && (
+              <div className={cn(styles.mediaCard, "grid grid-cols-1 lg:grid-cols-[1.35fr_1fr]")}>
+                <VideoDialog
+                  url={featuredVideo.url}
+                  poster={featuredVideoPoster}
+                  title={featuredVideo.dialog_title || featuredVideo.card_title || event.title}
+                  description={featuredVideo.dialog_description}
+                  aria-label={`Play ${featuredVideo.dialog_title || featuredVideo.card_title || event.title} video`}
+                  className={cn(styles.videoTrigger, "group h-full")}
+                >
+                  <div className="relative aspect-video h-full w-full bg-slate-900">
+                    {featuredVideoPoster && (
+                      <img
+                        src={featuredVideoPoster}
+                        alt={featuredVideo.card_title || "Featured event highlight video poster"}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    )}
+                    <div className={cn(styles.videoOverlay, "absolute inset-0 flex flex-col items-center justify-center p-6 text-center")}>
+                      <span aria-hidden="true" className={cn(styles.playCircle, "flex size-16 items-center justify-center rounded-full sm:size-20")}>
+                        <Play className="ml-1 size-7 fill-current sm:size-8" />
+                      </span>
+                      <span className={cn(styles.videoLabel, "mt-4 inline-flex items-center rounded-full px-4 py-1.5 text-sm font-bold")}>
+                        {featuredVideo.dialog_title || "Watch Full Highlight"}
+                      </span>
+                    </div>
+                  </div>
+                </VideoDialog>
+                <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+                  {featuredVideo.badge && (
+                    <span className={cn(styles.featuredBadge, "mb-3 inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-bold tracking-wide")}>
+                      {featuredVideo.badge}
+                    </span>
+                  )}
+                  <h3 className={cn(styles.title, "text-2xl font-bold sm:text-3xl")}>
+                    {featuredVideo.card_title || "Full Event Highlight"}
+                  </h3>
+                  {featuredVideo.card_description && (
+                    <p className={cn(styles.muted, "mt-3 text-sm leading-relaxed sm:text-base")}>
+                      {featuredVideo.card_description}
+                    </p>
+                  )}
+                  <div className="mt-6">
+                    <VideoDialog
+                      url={featuredVideo.url}
+                      poster={featuredVideoPoster}
+                      title={featuredVideo.dialog_title || featuredVideo.card_title || event.title}
+                      description={featuredVideo.dialog_description}
+                      className={cn(
+                        styles.primaryBtn,
+                        "inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full px-6 py-3 text-sm font-bold"
+                      )}
+                    >
+                      <Play className="size-4 fill-current shrink-0" aria-hidden="true" />
+                      <span>{featuredVideo.dialog_title || "Watch Full Highlight"}</span>
+                    </VideoDialog>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {(hasShortVideo || hasFlyer) && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-stretch">
-                {pageConfig.glimpses.video.enabled && pageConfig.glimpses.video.url && (
+                {hasShortVideo && (
                   <div className={cn(styles.mediaCard, "flex h-full flex-col")}>
                     <VideoDialog
                       url={pageConfig.glimpses.video.url}
-                      poster={pageConfig.glimpses.video.poster}
+                      poster={shortVideoPoster}
                       title={pageConfig.glimpses.video.dialog_title || event.title}
                       description={pageConfig.glimpses.video.dialog_description}
                       aria-label={`Play ${pageConfig.glimpses.video.dialog_title || event.title} video`}
                       className={cn(styles.videoTrigger, "group")}
                     >
                       <div className="relative aspect-[16/10] w-full bg-slate-900">
-                        {pageConfig.glimpses.video.poster && (
+                        {shortVideoPoster && (
                           <img
-                            src={pageConfig.glimpses.video.poster}
+                            src={shortVideoPoster}
                             alt={pageConfig.glimpses.video.card_title || "Event video poster"}
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                           />
@@ -1171,7 +1248,7 @@ export default async function EventDetailPage({
                   </div>
                 )}
 
-                {pageConfig.glimpses.flyer.enabled && pageConfig.glimpses.flyer.image_url && (
+                {hasFlyer && (
                   <div className={cn(styles.mediaCard, "flex h-full flex-col")}>
                     <FlyerLightbox
                       imageUrl={pageConfig.glimpses.flyer.image_url}

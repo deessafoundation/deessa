@@ -1,4 +1,4 @@
-import type { EventPageConfig } from "@/lib/types/event-page-config"
+import { SUMMIT_FEATURED_VIDEO_DEFAULT, type EventPageConfig } from "@/lib/types/event-page-config"
 import { SUMMIT_DECLARATION_SUMMARY } from "@/lib/types/event-declaration"
 import { pokharaDeclaration } from "@/lib/data/accessibility-summit"
 import {
@@ -69,6 +69,12 @@ export function buildSummit2026Preset(current: EventPageConfig): EventPageConfig
       eyebrow: "Glimpses & Highlights",
       title: "Relive the Summit",
       subtitle: "Watch highlights from Pokhara with subtitles and Nepali Sign Language.",
+      featured_video: {
+        ...SUMMIT_FEATURED_VIDEO_DEFAULT,
+        url: current.glimpses.featured_video.url?.trim() || SUMMIT_FEATURED_VIDEO_DEFAULT.url,
+        poster:
+          current.glimpses.featured_video.poster?.trim() || SUMMIT_FEATURED_VIDEO_DEFAULT.poster,
+      },
       video: {
         enabled: true,
         url: NAS_2026_CLOSING_VIDEO_URL,

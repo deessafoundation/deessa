@@ -80,6 +80,10 @@ export interface HeroCarouselSlide {
  */
 export const NAS_2026_CLOSING_VIDEO_URL = '/home/summit/nas-2026-summit-glimpse.mp4'
 export const NAS_2026_VIDEO_POSTER = '/home/summit/nas-2026-summit-glimpse-poster.jpg'
+export const NAS_2026_FULL_HIGHLIGHT_VIDEO_URL =
+  'https://drive.google.com/file/d/1HhviE9zRPnN6ISZqw-thtyf-1AGzCX9q/view?usp=drive_link'
+export const NAS_2026_FULL_HIGHLIGHT_VIDEO_POSTER =
+  '/events/accessibility-summit/nas-2026-highlight-long-poster.jpg'
 export const POKHARA_DECLARATION_CTA = 'Pokhara Declaration'
 export const POKHARA_DECLARATION_URL = '/home/summit/pokhara-declaration-2026.pdf'
 

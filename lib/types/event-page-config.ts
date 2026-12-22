@@ -2,8 +2,13 @@ import {
   documentUrl,
   normalizeDeclarationBackground,
   normalizeDeclarationFormats,
+  SUMMIT_SLUG,
   type DeclarationFormats,
 } from "./event-declaration"
+import {
+  NAS_2026_FULL_HIGHLIGHT_VIDEO_POSTER,
+  NAS_2026_FULL_HIGHLIGHT_VIDEO_URL,
+} from "./homepage-settings"
 
 export type VisibilityMode = "auto" | "show" | "hide"
 export type HeroLayoutMode = "overlay" | "editorial_poster"
@@ -20,6 +25,17 @@ export interface EventActionAgendaItem {
   title: string
   nepaliTitle?: string
   summary: string
+}
+
+export interface EventGlimpseVideo {
+  enabled: boolean
+  url: string
+  poster: string
+  badge?: string
+  dialog_title: string
+  dialog_description: string
+  card_title: string
+  card_description: string
 }
 
 export interface EventPageConfig {
@@ -90,15 +106,8 @@ export interface EventPageConfig {
     eyebrow: string
     title: string
     subtitle: string
-    video: {
-      enabled: boolean
-      url: string
-      poster: string
-      dialog_title: string
-      dialog_description: string
-      card_title: string
-      card_description: string
-    }
+    featured_video: EventGlimpseVideo
+    video: EventGlimpseVideo
     flyer: {
       enabled: boolean
       image_url: string
@@ -118,6 +127,19 @@ export interface EventPageConfig {
 }
 
 export const EVENT_PAGE_CONFIG_KEY_PREFIX = "event_page_config:"
+
+export const SUMMIT_FEATURED_VIDEO_DEFAULT: EventGlimpseVideo = {
+  enabled: true,
+  url: NAS_2026_FULL_HIGHLIGHT_VIDEO_URL,
+  poster: NAS_2026_FULL_HIGHLIGHT_VIDEO_POSTER,
+  badge: "Full Highlight · 9 min · SLI & Subtitles",
+  dialog_title: "Watch Full Summit Highlight",
+  dialog_description:
+    "Nepal Accessibility Summit 2026 full highlight film (9 min 38 sec), with subtitles and Nepali Sign Language interpretation",
+  card_title: "Full Summit Highlight Film",
+  card_description:
+    "Experience the full two-day Nepal Accessibility Summit 2026 in Pokhara — keynotes, panels, accessibility showcases, and community voices. Includes English subtitles and Nepali Sign Language interpretation.",
+}
 
 export const DEFAULT_EVENT_PAGE_CONFIG: EventPageConfig = {
   hero_layout: "overlay",
@@ -174,10 +196,21 @@ export const DEFAULT_EVENT_PAGE_CONFIG: EventPageConfig = {
     eyebrow: "Glimpses & Highlights",
     title: "Relive the Event",
     subtitle: "",
+    featured_video: {
+      enabled: false,
+      url: "",
+      poster: "",
+      badge: "",
+      dialog_title: "Watch Full Highlight",
+      dialog_description: "",
+      card_title: "Full Event Highlight",
+      card_description: "",
+    },
     video: {
       enabled: false,
       url: "",
       poster: "",
+      badge: "",
       dialog_title: "Watch Highlights",
       dialog_description: "",
       card_title: "Event Highlights",
@@ -201,9 +234,15 @@ export const DEFAULT_EVENT_PAGE_CONFIG: EventPageConfig = {
   },
 }
 
-export function mergeEventPageConfig(raw: unknown): EventPageConfig {
+export function mergeEventPageConfig(raw: unknown, slug?: string): EventPageConfig {
+  const defaultFeaturedVideo =
+    slug === SUMMIT_SLUG
+      ? SUMMIT_FEATURED_VIDEO_DEFAULT
+      : DEFAULT_EVENT_PAGE_CONFIG.glimpses.featured_video
   if (!raw || typeof raw !== "object") {
-    return structuredClone(DEFAULT_EVENT_PAGE_CONFIG)
+    const fallback = structuredClone(DEFAULT_EVENT_PAGE_CONFIG)
+    fallback.glimpses.featured_video = { ...defaultFeaturedVideo }
+    return fallback
   }
   const r = raw as Partial<EventPageConfig>
   return {
@@ -245,6 +284,10 @@ export function mergeEventPageConfig(raw: unknown): EventPageConfig {
     glimpses: {
       ...DEFAULT_EVENT_PAGE_CONFIG.glimpses,
       ...(r.glimpses || {}),
+      featured_video: {
+        ...defaultFeaturedVideo,
+        ...(r.glimpses?.featured_video || {}),
+      },
       video: {
         ...DEFAULT_EVENT_PAGE_CONFIG.glimpses.video,
         ...(r.glimpses?.video || {}),

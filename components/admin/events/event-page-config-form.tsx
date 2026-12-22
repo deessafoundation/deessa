@@ -50,7 +50,7 @@ const sections = [
   { id: "stats", title: "Impact stats", icon: BarChart3, hint: "Key numbers shown above the event overview." },
   { id: "core_pillars", title: "Core pillars", icon: ListChecks, hint: "The main themes listed below the event overview." },
   { id: "declaration", title: "Declaration", icon: FileText, hint: "Edit the shared banner or manage documents for each language." },
-  { id: "glimpses", title: "Highlights", icon: Video, hint: "Feature a video, a flyer or both below the declaration." },
+  { id: "glimpses", title: "Highlights", icon: Video, hint: "Feature a full highlight film, a short glimpse video, a flyer, or all three below the declaration." },
   { id: "album", title: "Photo album", icon: Camera, hint: "Link the event gallery to an external photo collection." },
 ] as const
 
@@ -125,7 +125,7 @@ export function EventPageConfigForm({
   const busy = isSaving || isUploading
   const dirty = JSON.stringify(config) !== JSON.stringify(initialConfig)
   const { stats, declaration, core_pillars: pillars, glimpses } = config
-  const { video, flyer, photos_card: album } = glimpses
+  const { featured_video: featuredVideo, video, flyer, photos_card: album } = glimpses
   const groups = { stats, declaration, core_pillars: pillars, glimpses, album }
   const countFormats = (formats: typeof declaration.formats) =>
     formats.files.length + Number(Boolean(formats.online_url.trim()))
@@ -135,7 +135,11 @@ export function EventPageConfigForm({
     stats: stats.items.length + (stats.items.length === 1 ? " statistic" : " statistics"),
     core_pillars: pillars.items.length + (pillars.items.length === 1 ? " theme" : " themes"),
     declaration: english + " English · " + nepali + " Nepali",
-    glimpses: [video.enabled && "Video", flyer.enabled && "Flyer"].filter(Boolean).join(" + ") || "No media selected",
+    glimpses: [
+      featuredVideo.enabled && "Full video",
+      video.enabled && (featuredVideo.enabled ? "Short video" : "Video"),
+      flyer.enabled && "Flyer",
+    ].filter(Boolean).join(" + ") || "No media selected",
     album: album.url ? "External link" : "No link added",
   }
 
@@ -156,6 +160,10 @@ export function EventPageConfigForm({
 
   function updateAlbum(patch: Partial<typeof album>) {
     update("glimpses", { photos_card: { ...album, ...patch } })
+  }
+
+  function updateFeaturedVideo(patch: Partial<typeof featuredVideo>) {
+    update("glimpses", { featured_video: { ...featuredVideo, ...patch } })
   }
 
   function updateVideo(patch: Partial<typeof video>) {
@@ -340,6 +348,15 @@ export function EventPageConfigForm({
           <Field label="Section heading" value={glimpses.title} onChange={(title) => update("glimpses", { title })} />
         </div>
         <Field label="Introduction" multiline value={glimpses.subtitle} onChange={(subtitle) => update("glimpses", { subtitle })} />
+        <MediaGroup label="Full highlight video (featured)" enabled={featuredVideo.enabled} onChange={(enabled) => updateFeaturedVideo({ enabled })}>
+          <Field label="Video URL" placeholder="YouTube or Google Drive link (recommended for long videos)" value={featuredVideo.url} onChange={(url) => updateFeaturedVideo({ url })} />
+          <Field label="Poster image URL" placeholder="/events/accessibility-summit/nas-2026-highlight-long-poster.jpg" value={featuredVideo.poster} onChange={(poster) => updateFeaturedVideo({ poster })} />
+          <Field label="Badge label (optional)" placeholder="Full Highlight · 9 min · SLI & Subtitles" value={featuredVideo.badge || ""} onChange={(badge) => updateFeaturedVideo({ badge })} />
+          <Field label="Card title" value={featuredVideo.card_title} onChange={(card_title) => updateFeaturedVideo({ card_title })} />
+          <Field label="Video player title" value={featuredVideo.dialog_title} onChange={(dialog_title) => updateFeaturedVideo({ dialog_title })} />
+          <Field label="Card description" multiline value={featuredVideo.card_description} onChange={(card_description) => updateFeaturedVideo({ card_description })} />
+          <Field label="Video player description" multiline value={featuredVideo.dialog_description} onChange={(dialog_description) => updateFeaturedVideo({ dialog_description })} />
+        </MediaGroup>
         <MediaGroup label="Highlight video" enabled={video.enabled} onChange={(enabled) => updateVideo({ enabled })}>
           <Field label="Video URL" placeholder="YouTube or MP4 link" value={video.url} onChange={(url) => updateVideo({ url })} />
           <Field label="Poster image URL" value={video.poster} onChange={(poster) => updateVideo({ poster })} />
