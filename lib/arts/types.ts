@@ -39,6 +39,8 @@ export type Artwork = {
   isPublished: boolean
   isFeatured: boolean
   isUpload: boolean
+  /** CMS rows carry a real publish date; curated shared photos may omit it. */
+  createdAt?: string
 }
 
 export const ARTWORK_COLUMNS =
@@ -73,9 +75,79 @@ export function toArtwork(row: ArtworkRow): Artwork | null {
     isPublished: row.is_published,
     isFeatured: row.is_featured,
     isUpload: Boolean(row.storage_path),
+    createdAt: row.created_at || undefined,
   }
 }
 
 export function artworkAnchor(id: string): string {
   return `artwork-${id}`
+}
+
+// ---------------------------------------------------------------------------
+// Collections (public gallery grouping)
+//
+// There is no category column yet, so the public gallery groups pieces by
+// reading the title / alt text / description the admin already maintains.
+// Order matters: animals and people win over scenery, night sky wins over
+// abstract patterns. Anything unrecognised lands in "more" so every piece
+// stays findable. When a real category column lands, only this helper needs
+// to change — the gallery UI consumes ArtworkCollection, not keywords.
+// ---------------------------------------------------------------------------
+export const ARTWORK_COLLECTIONS = ["animals", "people", "night-sky", "abstract", "nature", "more"] as const
+
+export type ArtworkCollection = (typeof ARTWORK_COLLECTIONS)[number]
+
+export const ARTWORK_COLLECTION_LABELS: Record<ArtworkCollection, string> = {
+  animals: "Animals",
+  people: "People & Portraits",
+  "night-sky": "Night Sky",
+  abstract: "Abstract & Colour",
+  nature: "Nature & Sunsets",
+  more: "More to Explore",
+}
+
+const COLLECTION_KEYWORDS: { collection: ArtworkCollection; words: string[] }[] = [
+  {
+    collection: "animals",
+    words: ["unicorn", "panda", "koi", "flamingo", "deer", "horse", "fish", "bird", "birds", "butterfly", "cat", "dog", "owl", "fox", "bear"],
+  },
+  {
+    collection: "people",
+    words: ["girl", "boy", "portrait", "woman", "face", "figure", "figures", "person", "people", "child"],
+  },
+  {
+    collection: "night-sky",
+    words: ["night", "moonlit", "moon", "starry", "stars", "crescent", "evening sky"],
+  },
+  {
+    collection: "abstract",
+    words: ["abstract", "abstraction", "mosaic", "silhouette", "silhouettes", "geometric", "pattern", "doodle"],
+  },
+  {
+    collection: "nature",
+    words: [
+      "flower", "floral", "dandelion", "leaf", "leaves", "mushroom", "mushrooms", "cypress", "garden", "meadow",
+      "mountain", "lake", "sailboat", "sunset", "sunrise", "sunshine", "rainbow", "cloud", "tree", "trees",
+      "pond", "lotus", "sun", "sky",
+    ],
+  },
+]
+
+export function getArtworkCollection(
+  artwork: Pick<Artwork, "title" | "alt" | "description">,
+): ArtworkCollection {
+  const haystack = `${artwork.title} ${artwork.alt} ${artwork.description ?? ""}`.toLowerCase()
+  for (const { collection, words } of COLLECTION_KEYWORDS) {
+    if (words.some((word) => haystack.includes(word))) return collection
+  }
+  return "more"
+}
+
+/** A piece counts as "new" for 30 days after its CMS publish date. */
+export function isNewArtwork(artwork: Pick<Artwork, "createdAt">, now: number = Date.now()): boolean {
+  if (!artwork.createdAt) return false
+  const created = new Date(artwork.createdAt).getTime()
+  if (Number.isNaN(created)) return false
+  const ageMs = now - created
+  return ageMs >= 0 && ageMs <= 30 * 24 * 60 * 60 * 1000
 }
