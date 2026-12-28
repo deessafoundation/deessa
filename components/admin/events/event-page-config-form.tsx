@@ -307,6 +307,13 @@ export function EventPageConfigForm({
                 <Field label="Summary" multiline value={declaration.summary}
                   placeholder={eventSlug === SUMMIT_SLUG ? SUMMIT_DECLARATION_SUMMARY : undefined}
                   onChange={(summary) => update("declaration", { summary })} />
+                {eventSlug === SUMMIT_SLUG && (
+                  <label className="flex items-center justify-between gap-4 text-sm font-semibold">
+                    Show sign language video and homepage link
+                    <Switch checked={declaration.show_sign_language} disabled={busy}
+                      onCheckedChange={(show_sign_language) => update("declaration", { show_sign_language })} />
+                  </label>
+                )}
                 <details className="group rounded-lg border">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-sm font-semibold">
                     Banner background

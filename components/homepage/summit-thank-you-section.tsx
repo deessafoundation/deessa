@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowRight, CalendarHeart, Globe2, Map as MapIcon, MapPin, Play, Users } from "lucide-react"
+import { ArrowRight, CalendarHeart, Globe2, Map as MapIcon, MapPin, Play, Speech, Users } from "lucide-react"
 import thankYouPoster from "@/public/home/summit/nas-2026-thank-you.jpg"
 import { ScrollReveal } from "@/components/homepage/scroll-animations"
 import { VideoDialog } from "@/components/homepage/video-dialog"
@@ -22,7 +22,7 @@ const STATS: { value: string; label: string; icon: typeof Users; tone: HomeTone 
 ]
 
 /** Post-summit thank-you: the closing poster, headline numbers, and the closing video. */
-export function SummitThankYouSection() {
+export function SummitThankYouSection({ showVideo }: { showVideo: boolean }) {
   return (
     <section
       aria-labelledby="summit-thank-you-heading"
@@ -131,9 +131,15 @@ export function SummitThankYouSection() {
                   About the Summit
                   <ArrowRight aria-hidden="true" className={homeUi.buttonArrow} />
                 </Link>
+                {showVideo && (
+                  <Link href={`${SUMMIT_PAGE}#declaration-video`} className={cn(homeUi.secondaryButton, "w-full")}>
+                    <Speech aria-hidden="true" className="size-5 shrink-0" />
+                    Watch Declaration in Sign Language
+                  </Link>
+                )}
               </div>
               <p className={cn(homeUi.muted, "mt-3 text-center text-sm md:text-left")}>
-                The video includes subtitles and sign language.
+                The summit glimpse includes subtitles and sign language.
               </p>
             </div>
           </ScrollReveal>

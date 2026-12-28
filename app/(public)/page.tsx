@@ -28,6 +28,7 @@ import { CommunitySection } from "@/components/facebook-posts/community-section"
 import { getHomepageFacebookPosts } from "@/lib/data/facebook-posts"
 import { PartnersDisplay, PartnersDisplaySkeleton } from "@/components/shared/partners-display"
 import { SummitThankYouSection } from "@/components/homepage/summit-thank-you-section"
+import { showSummitVideoLink } from "@/lib/data/event-page-config"
 import { getPageMetadata } from "@/lib/seo/page-metadata"
 
 // Homepage content comes from the shared CMS. Always render it from the
@@ -44,13 +45,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   // Fetch CMS data for homepage
-  const [storySettings, whatWeDoSettings, heroCarouselSettings, testimonialsSettings, homeArtworks, communityPosts] = await Promise.all([
+  const [storySettings, whatWeDoSettings, heroCarouselSettings, testimonialsSettings, homeArtworks, communityPosts, showVideo] = await Promise.all([
     getHomepageStory(),
     getHomepageWhatWeDo(),
     getHomepageHeroCarousel(),
     getHomepageTestimonials(),
     getHomepageArtworks(),
     getHomepageFacebookPosts(),
+    showSummitVideoLink(),
   ])
   const artsContent = homeArtworks.length ? await getArtsContent() : null
 
@@ -109,7 +111,7 @@ export default async function HomePage() {
       />
 
       {/* 2. NEPAL ACCESSIBILITY SUMMIT 2026 — thank-you poster + closing video */}
-      <SummitThankYouSection />
+      <SummitThankYouSection showVideo={showVideo} />
 
       {/* 3. PARTNERS & COLLABORATORS */}
       <Suspense fallback={<PartnersDisplaySkeleton />}>

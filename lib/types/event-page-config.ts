@@ -81,6 +81,7 @@ export interface EventPageConfig {
   // Outcome document / declaration & action agenda
   declaration: {
     enabled: boolean
+    show_sign_language: boolean
     badge_text: string
     title: string
     nepali_title: string
@@ -173,6 +174,7 @@ export const DEFAULT_EVENT_PAGE_CONFIG: EventPageConfig = {
   },
   declaration: {
     enabled: false,
+    show_sign_language: true,
     badge_text: "",
     title: "",
     nepali_title: "",
@@ -269,6 +271,7 @@ export function mergeEventPageConfig(raw: unknown, slug?: string): EventPageConf
     declaration: {
       ...DEFAULT_EVENT_PAGE_CONFIG.declaration,
       ...(r.declaration || {}),
+      show_sign_language: r.declaration?.show_sign_language !== false,
       pdf_url: documentUrl(r.declaration?.pdf_url),
       hide_background: r.declaration?.hide_background === true,
       background_url: normalizeDeclarationBackground(r.declaration?.background_url),

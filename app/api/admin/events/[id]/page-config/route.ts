@@ -111,6 +111,7 @@ export async function PUT(
       .maybeSingle()
 
     revalidatePath("/events")
+    revalidatePath("/")
     if (eventRow?.slug) {
       revalidatePath(`/events/${eventRow.slug}`)
     }

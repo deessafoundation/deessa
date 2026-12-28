@@ -37,6 +37,7 @@ import type { StatTone } from "@/lib/types/event-page-config"
 import { getEventPageConfig } from "@/lib/data/event-page-config"
 import { declarationBackground, documentDownloadUrl, SUMMIT_DECLARATION_SUMMARY, SUMMIT_SLUG } from "@/lib/types/event-declaration"
 import { DeclarationFormatsPanel } from "@/components/events/declaration-formats-panel"
+import { DeclarationVideo } from "@/components/events/declaration-video"
 import { ShareEventButton } from "@/components/events/share-event-button"
 import { EventGallery } from "@/components/events/event-gallery"
 import { FlyerLightbox } from "@/components/events/flyer-lightbox"
@@ -1123,6 +1124,7 @@ export default async function EventDetailPage({
                 )}
               </div>
             </div>
+            {summit && declaration.show_sign_language && <DeclarationVideo />}
             <DeclarationFormatsPanel eventTitle={displayTitle} declaration={declaration} summit={summit} />
           </div>
         </section>
