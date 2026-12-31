@@ -10,7 +10,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog"
-import { NewsletterForm } from "@/components/newsletter/newsletter-form"
 import type { NewsletterCampaign } from "@/lib/data/newsletter"
 
 interface NewsletterArchiveClientProps {
@@ -42,13 +41,7 @@ export function NewsletterArchiveClient({ campaigns }: NewsletterArchiveClientPr
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Mail className="size-6" />
           </div>
-          <h2 className="text-xl font-bold text-foreground">First Edition Coming Soon</h2>
-          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            We are actively preparing our next community bulletin. Subscribe below to receive upcoming editions directly in your inbox.
-          </p>
-          <div className="mt-6 max-w-sm mx-auto">
-            <NewsletterForm variant="inline" />
-          </div>
+          <h2 className="text-xl font-bold text-foreground">No published newsletters yet</h2>
         </div>
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -95,21 +88,6 @@ export function NewsletterArchiveClient({ campaigns }: NewsletterArchiveClientPr
           ))}
         </section>
       )}
-
-      {/* Subscription Banner Box */}
-      <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-background p-8 sm:p-10 max-w-3xl mx-auto shadow-xs">
-        <div className="text-center max-w-xl mx-auto space-y-3">
-          <h2 className="text-2xl font-bold text-foreground">
-            Stay Connected with Our Mission
-          </h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Get our monthly updates, community achievements, and inclusive neurodiversity resources delivered straight to your inbox.
-          </p>
-          <div className="pt-4 max-w-md mx-auto">
-            <NewsletterForm variant="inline" />
-          </div>
-        </div>
-      </section>
 
       {/* Reading Dialog Modal */}
       <Dialog open={Boolean(readingCampaign)} onOpenChange={(open) => !open && setReadingCampaign(null)}>

@@ -1,3 +1,5 @@
+import "server-only"
+import { sanitizeNewsletterContent } from "@/lib/newsletter/sanitize"
 import { createServiceRoleClient } from "@/lib/supabase/service"
 
 export type SubscriberStatus = "active" | "unsubscribed" | "bounced"
@@ -9,6 +11,7 @@ export interface NewsletterSubscriber {
   name: string | null
   status: SubscriberStatus
   is_active: boolean
+  confirmed_at: string | null
   source: string
   unsubscribe_token: string
   subscribed_at: string
@@ -91,7 +94,7 @@ export interface FetchCampaignsResult {
  * Normalizes subscriber record to account for legacy boolean `is_active`
  */
 export function normalizeSubscriber(sub: Record<string, unknown>): NewsletterSubscriber {
-  const isActive = sub.is_active !== false && sub.status !== "unsubscribed"
+  const isActive = sub.is_active === true && sub.status === "active"
   let status: SubscriberStatus = "active"
   if (sub.status === "bounced") {
     status = "bounced"
@@ -105,6 +108,7 @@ export function normalizeSubscriber(sub: Record<string, unknown>): NewsletterSub
     name: sub.name ? String(sub.name) : null,
     status,
     is_active: status === "active",
+    confirmed_at: sub.confirmed_at ? String(sub.confirmed_at) : null,
     source: String(sub.source || "footer"),
     unsubscribe_token: String(sub.unsubscribe_token || ""),
     subscribed_at: String(sub.subscribed_at || new Date().toISOString()),
@@ -151,7 +155,7 @@ export async function fetchNewsletterSubscribers(
         serviceSupabase
           .from("newsletter_subscriptions")
           .select("*", { count: "exact", head: true })
-          .or("status.eq.active,is_active.eq.true"),
+          .eq("status", "active").eq("is_active", true).not("confirmed_at", "is", null),
         serviceSupabase
           .from("newsletter_subscriptions")
           .select("*", { count: "exact", head: true })
@@ -221,7 +225,7 @@ export async function fetchNewsletterSubscribers(
   // Status filter
   if (options.status && options.status !== "all") {
     if (options.status === "active") {
-      query = query.or("status.eq.active,is_active.eq.true")
+      query = query.eq("status", "active").eq("is_active", true).not("confirmed_at", "is", null)
     } else if (options.status === "unsubscribed") {
       query = query.or("status.eq.unsubscribed,is_active.eq.false")
     } else {
@@ -361,7 +365,7 @@ export async function fetchPublicNewsletterArchive(limit = 20): Promise<Newslett
       .limit(limit)
 
     if (error || !data) return []
-    return data as NewsletterCampaign[]
+    return data.map((campaign) => ({ ...campaign, content_html: sanitizeNewsletterContent(campaign.content_html) })) as NewsletterCampaign[]
   } catch (err) {
     console.error("[fetchPublicNewsletterArchive] Error:", err)
     return []

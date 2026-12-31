@@ -164,7 +164,7 @@ function SubscriberDetailModalContent({
                     <span className="flex size-3.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-xs shadow-green-500/30">
                       <Check className="size-2 stroke-[3]" />
                     </span>
-                    Active Subscriber
+                    {subscriber.confirmed_at ? "Confirmed subscriber" : "Confirmation required"}
                   </Badge>
                 ) : status === "bounced" ? (
                   <Badge className="bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 font-semibold text-xs px-2.5 py-0.5 gap-1.5 rounded-full shrink-0 flex items-center">
@@ -232,7 +232,7 @@ function SubscriberDetailModalContent({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/80 bg-card hover:bg-muted font-medium transition-colors text-xs text-muted-foreground hover:text-foreground shrink-0"
           >
             <ExternalLink className="size-3.5 shrink-0" />
-            <span>Test Unsubscribe Link</span>
+            <span>Open Unsubscribe Page</span>
           </a>
 
           {status === "active" && (
@@ -241,7 +241,7 @@ function SubscriberDetailModalContent({
               variant="outline"
               size="sm"
               onClick={handleSendWelcomeNow}
-              disabled={isSendingWelcome}
+              disabled={isSendingWelcome || !subscriber.confirmed_at || !subscriber.is_active}
               className="h-8 px-2.5 text-xs ml-auto gap-1.5 text-primary hover:text-primary hover:bg-primary/5 border-primary/30 shrink-0"
             >
               {isSendingWelcome ? <Loader2 className="size-3 animate-spin" /> : <Sparkles className="size-3 text-primary" />}
@@ -263,7 +263,7 @@ function SubscriberDetailModalContent({
 
           <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-1">
             <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-              Delivered
+              Accepted by SMTP
             </span>
             <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
               <Send className="size-3.5 text-primary" />
@@ -307,13 +307,13 @@ function SubscriberDetailModalContent({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <ShieldCheck className="size-4 text-primary" />
-              <span>Compliance 1-Click Unsubscribe Token</span>
+              <span>Newsletter Unsubscribe Link</span>
             </div>
             <span className="text-[10px] font-mono text-muted-foreground">Unique Cryptographic ID</span>
           </div>
 
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Every outgoing campaign embeds this subscriber-specific URL to provide compliant, one-click opt-out without password hurdles.
+            This link opens an unsubscribe confirmation page. Sent emails also include a separate endpoint for mailbox-provider one-click unsubscribe.
           </p>
 
           <div className="flex items-center gap-2">
@@ -369,7 +369,7 @@ function SubscriberDetailModalContent({
                   <SelectValue placeholder="Select Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Active (Receives Broadcasts)</SelectItem>
+                  <SelectItem value="active" disabled={!subscriber.confirmed_at || !subscriber.is_active}>Active (Confirmation Required)</SelectItem>
                   <SelectItem value="unsubscribed">Unsubscribed (Opted Out)</SelectItem>
                   <SelectItem value="bounced">Bounced (Undeliverable)</SelectItem>
                 </SelectContent>
@@ -387,6 +387,7 @@ function SubscriberDetailModalContent({
                 <SelectValue placeholder="Select Source" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="website_signup">Website signup (email confirmation)</SelectItem>
                 <SelectItem value="footer">Footer Newsletter Form</SelectItem>
                 <SelectItem value="homepage_popup">Homepage Modal</SelectItem>
                 <SelectItem value="event_registration">Event Registration</SelectItem>

@@ -1,0 +1,141 @@
+.strip {
+  background: var(--newsletter-bg);
+  color: var(--newsletter-navy);
+  border-bottom: 1px solid rgba(18, 84, 126, 0.12);
+}
+
+.strip .action {
+  background: var(--newsletter-subscribe);
+  border-color: var(--newsletter-subscribe);
+}
+
+.strip .action:disabled {
+  background: #526574;
+  border-color: #526574;
+}
+
+.strip .field {
+  border-color: #7c94a6;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.strip .field:hover:not(:disabled) {
+  border-color: #526574;
+}
+
+.strip .field:disabled {
+  background: var(--newsletter-bg);
+}
+
+.strip .action:hover:not(:disabled) {
+  background: #083d5f;
+  border-color: #083d5f;
+}
+
+.impactLink {
+  background: #fff;
+  color: var(--newsletter-subscribe);
+  border-color: rgba(18, 84, 126, 0.28);
+}
+
+.surface {
+  background: #fff;
+  color: #183b50;
+}
+
+.field {
+  background: #fff;
+  color: #183b50;
+  border-color: #526574;
+}
+
+.action {
+  background: #12547e;
+  color: #fff;
+  border-color: #12547e;
+}
+
+.link {
+  color: #12547e;
+  text-decoration: underline;
+}
+
+:is(.surface, .strip) :is(input, button, a):focus-visible {
+  outline: 3px solid #12547e;
+  outline-offset: 3px;
+}
+
+:global(body.high-contrast) .strip svg:not([data-shield]) {
+  color: #000 !important;
+  stroke: #000 !important;
+}
+
+:global(body.inverted-contrast) .strip svg:not([data-shield]) {
+  color: #fff !important;
+  stroke: #fff !important;
+}
+
+:global(body.high-contrast) .strip svg[data-shield] rect {
+  fill: #000 !important;
+}
+
+:global(body.high-contrast) .strip svg[data-shield] path[data-shield-check] {
+  stroke: #fff !important;
+}
+
+:global(body.inverted-contrast) .strip svg[data-shield] rect {
+  fill: #fff !important;
+}
+
+:global(body.inverted-contrast) .strip svg[data-shield] path[data-shield-check] {
+  stroke: #000 !important;
+}
+
+:global(body.high-contrast) :is(.surface, .strip),
+:global(body.high-contrast) :is(.surface, .strip) *,
+:global(body.high-contrast) :is(.surface, .strip) .field,
+:global(body.high-contrast) :is(.surface, .strip) .impactLink {
+  background-color: #fff !important;
+  color: #000 !important;
+  border-color: #000 !important;
+}
+
+:global(body.inverted-contrast) :is(.surface, .strip),
+:global(body.inverted-contrast) :is(.surface, .strip) *,
+:global(body.inverted-contrast) :is(.surface, .strip) .field,
+:global(body.inverted-contrast) :is(.surface, .strip) .impactLink {
+  background-color: #000 !important;
+  color: #fff !important;
+  border-color: #fff !important;
+}
+
+:global(body.high-contrast) :is(.surface, .strip) :focus-visible {
+  outline-color: #000 !important;
+}
+
+:global(body.inverted-contrast) :is(.surface, .strip) :focus-visible {
+  outline-color: #fff !important;
+}
+
+@media (forced-colors: active) {
+  :is(.surface, .strip),
+  .field,
+  .action,
+  .link,
+  .impactLink {
+    background: Canvas;
+    color: CanvasText;
+    border-color: ButtonText;
+  }
+  :is(.surface, .strip) :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media print {
+  :is(.surface, .strip),
+  :is(.surface, .strip) * {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

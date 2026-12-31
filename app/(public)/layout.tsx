@@ -1,3 +1,4 @@
+import { isNewsletterSignupOpen } from "@/lib/newsletter/config"
 import type React from "react"
 import "@/app/public-accessibility.css"
 import { NavbarWrapper } from "@/components/layout/navbar-wrapper"
@@ -75,7 +76,7 @@ setTimeout(function(){d.classList.remove('intro-pending')},10000);
               <main id="main-content" tabIndex={-1} className="flex-1" data-tts-root="">
                 {children}
               </main>
-              <Footer />
+              <Footer signupOpen={isNewsletterSignupOpen()} />
             </div>
           </div>
           <GlobalVideoModal />

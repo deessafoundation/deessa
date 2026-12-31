@@ -19,8 +19,8 @@ export default async function NewsletterArchivePage() {
   const campaigns = await fetchPublicNewsletterArchive(30)
 
   return (
-    <main className="min-h-screen py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="min-h-screen py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <NewsletterArchiveClient campaigns={campaigns} />
-    </main>
+    </div>
   )
 }

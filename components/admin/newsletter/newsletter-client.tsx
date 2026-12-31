@@ -295,7 +295,7 @@ export function NewsletterClient({
           <Button
             type="button"
             variant="outline"
-            onClick={() => setIsAddSubOpen(true)}
+            disabled title="Subscribers must use the public signup form and confirm their email"
             className="h-10 gap-1.5 text-xs font-semibold hover:border-primary/40 hover:bg-muted/50 transition-all"
           >
             <Plus className="size-4" />
@@ -315,6 +315,11 @@ export function NewsletterClient({
         </div>
       </div>
 
+      <p role="note" className="rounded-lg border p-4 text-sm text-muted-foreground">
+        Only confirmed, active subscriptions can receive newsletters. Legacy contacts without recorded confirmation are excluded.
+        Manual additions and reactivation are disabled; ask people to use the public signup form.
+        Sending is disabled unless explicitly configured. SMTP acceptance does not prove inbox delivery.
+      </p>
       {/* KPI Bento Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="shadow-xs border-border/80 hover:border-primary/30 transition-all duration-150">
@@ -337,7 +342,7 @@ export function NewsletterClient({
         <Card className="shadow-xs border-border/80 hover:border-emerald-500/30 transition-all duration-150">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Active Delivery Base
+              Confirmed Subscribers
             </CardTitle>
             <CheckCircle2 className="size-4 text-emerald-600" />
           </CardHeader>
@@ -363,7 +368,7 @@ export function NewsletterClient({
               {stats.unsubscribedCount.toLocaleString()}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Opted out via 1-click token
+              Inactive or opted-out records
             </p>
           </CardContent>
         </Card>
@@ -380,7 +385,7 @@ export function NewsletterClient({
               {stats.sentCampaigns} <span className="text-sm font-normal text-muted-foreground">sent</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              <strong className="text-foreground font-semibold">{stats.totalEmailsDelivered.toLocaleString()}</strong> emails delivered
+              <strong className="text-foreground font-semibold">{stats.totalEmailsDelivered.toLocaleString()}</strong> emails accepted by SMTP
             </p>
           </CardContent>
         </Card>
@@ -428,7 +433,7 @@ export function NewsletterClient({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="active">Confirmed and active</SelectItem>
                   <SelectItem value="unsubscribed">Unsubscribed</SelectItem>
                   <SelectItem value="bounced">Bounced</SelectItem>
                 </SelectContent>
@@ -503,7 +508,7 @@ export function NewsletterClient({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleBulkStatus("active")}
+                  disabled title="Reactivation requires email confirmation"
                   className="h-8 text-xs font-medium"
                 >
                   Set Active
@@ -636,7 +641,7 @@ export function NewsletterClient({
                                       <span className="flex size-3 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-2xs shadow-green-500/20">
                                         <Check className="size-2 stroke-[3]" />
                                       </span>
-                                      Active
+                                      {subscriber.confirmed_at ? "Confirmed" : "Confirmation required"}
                                     </Badge>
                                   ) : subscriber.status === "bounced" ? (
                                     <Badge variant="destructive" className="font-medium text-[11px] gap-1">
@@ -690,11 +695,11 @@ export function NewsletterClient({
                                         View Details
                                       </DropdownMenuItem>
                                       <DropdownMenuItem
-                                        onClick={() => handleToggleStatus(subscriber)}
+                                        disabled={subscriber.status !== "active"} onClick={() => handleToggleStatus(subscriber)}
                                         className="text-xs cursor-pointer"
                                       >
                                         <RefreshCw className="mr-2 size-3.5" />
-                                        {subscriber.status === "active" ? "Mark as Unsubscribed" : "Reactivate Subscription"}
+                                        {subscriber.status === "active" ? "Mark as Unsubscribed" : "Confirmation required"}
                                       </DropdownMenuItem>
                                       <DropdownMenuItem
                                         onClick={() => handleCopyEmail(subscriber.email)}
@@ -778,7 +783,7 @@ export function NewsletterClient({
                                 <span className="flex size-2.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-2xs shadow-green-500/20">
                                   <Check className="size-1.5 stroke-[3]" />
                                 </span>
-                                Active
+                                {subscriber.confirmed_at ? "Confirmed" : "Confirmation required"}
                               </Badge>
                             ) : (
                               <Badge variant="outline" className="text-muted-foreground font-medium text-[10px] gap-1">
@@ -814,7 +819,7 @@ export function NewsletterClient({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleToggleStatus(subscriber)}
+                              disabled={subscriber.status !== "active"} onClick={() => handleToggleStatus(subscriber)}
                               className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
                             >
                               <RefreshCw className="size-3 mr-1" />
@@ -899,7 +904,7 @@ export function NewsletterClient({
                                 <span className="flex size-2.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-2xs shadow-green-500/20">
                                   <Check className="size-1.5 stroke-[3]" />
                                 </span>
-                                Active
+                                {subscriber.confirmed_at ? "Confirmed" : "Confirmation required"}
                               </Badge>
                             ) : (
                               <Badge variant="outline" className="text-muted-foreground font-medium text-[10px] gap-1">
@@ -934,7 +939,7 @@ export function NewsletterClient({
                             </span>
                           </div>
                           <div className="rounded-lg bg-muted/40 p-2 space-y-0.5">
-                            <span className="block text-[10px] uppercase font-semibold text-muted-foreground/80">Delivered</span>
+                            <span className="block text-[10px] uppercase font-semibold text-muted-foreground/80">Accepted by SMTP</span>
                             <span className="font-medium text-foreground block">
                               {subscriber.emails_sent_count} broadcasts
                             </span>
@@ -953,7 +958,7 @@ export function NewsletterClient({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleToggleStatus(subscriber)}
+                            disabled={subscriber.status !== "active"} onClick={() => handleToggleStatus(subscriber)}
                             className="h-7 px-2 text-[11px]"
                           >
                             <RefreshCw className="size-3 mr-1" />
@@ -1227,7 +1232,7 @@ export function NewsletterClient({
 
                       <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
                         <span>
-                          {camp.status === "sent" ? `${camp.success_count} delivered` : "Not broadcast"}
+                          {camp.status === "sent" ? `${camp.success_count} accepted by SMTP` : "Not broadcast"}
                         </span>
                         <Button
                           type="button"

@@ -1,86 +1,22 @@
 "use server"
 
 import { createServiceRoleClient } from "@/lib/supabase/service"
-import { getSubscriberByToken } from "@/lib/data/newsletter"
+import { isNewsletterToken } from "@/lib/newsletter/consent"
 
-export interface UnsubscribeResult {
-  success: boolean
-  email?: string
-  error?: string
-}
+export interface UnsubscribeResult { success: boolean; error?: string; retryable?: boolean }
 
-/**
- * Public action: safely unsubscribes a recipient by their unique cryptographic token.
- */
 export async function unsubscribeByToken(token: string): Promise<UnsubscribeResult> {
+  if (!isNewsletterToken(token)) return { success: false, error: "Invalid unsubscribe link." }
   try {
-    const cleanToken = token.trim()
-    if (!cleanToken) {
-      return { success: false, error: "Invalid unsubscribe link" }
-    }
-
-    const subscriber = await getSubscriberByToken(cleanToken)
-    if (!subscriber) {
-      return { success: false, error: "Subscriber not found or link has expired" }
-    }
-
-    const serviceSupabase = createServiceRoleClient()
-    const { error } = await serviceSupabase
-      .from("newsletter_subscriptions")
-      .update({
-        status: "unsubscribed",
-        is_active: false,
-        unsubscribed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", subscriber.id)
-
-    if (error) {
-      console.error("[unsubscribeByToken Error]:", error)
-      return { success: false, error: "Failed to update your subscription preferences" }
-    }
-
-    return { success: true, email: subscriber.email }
-  } catch (err) {
-    console.error("[unsubscribeByToken Exception]:", err)
-    return { success: false, error: "An unexpected error occurred" }
+    const { data, error } = await createServiceRoleClient().rpc("unsubscribe_newsletter_by_token", { token_input: token })
+    if (error) return { success: false, retryable: true, error: "Unable to unsubscribe right now. Please try again." }
+    return data?.success ? { success: true } : { success: false, error: "This unsubscribe link is invalid. Please contact us for help." }
+  } catch {
+    return { success: false, retryable: true, error: "Unable to unsubscribe right now. Please try again." }
   }
 }
 
-/**
- * Public action: allows undoing an accidental unsubscription.
- */
-export async function resubscribeByToken(token: string): Promise<UnsubscribeResult> {
-  try {
-    const cleanToken = token.trim()
-    if (!cleanToken) {
-      return { success: false, error: "Invalid link" }
-    }
-
-    const subscriber = await getSubscriberByToken(cleanToken)
-    if (!subscriber) {
-      return { success: false, error: "Subscriber not found" }
-    }
-
-    const serviceSupabase = createServiceRoleClient()
-    const { error } = await serviceSupabase
-      .from("newsletter_subscriptions")
-      .update({
-        status: "active",
-        is_active: true,
-        unsubscribed_at: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", subscriber.id)
-
-    if (error) {
-      console.error("[resubscribeByToken Error]:", error)
-      return { success: false, error: "Failed to reactivate your subscription" }
-    }
-
-    return { success: true, email: subscriber.email }
-  } catch (err) {
-    console.error("[resubscribeByToken Exception]:", err)
-    return { success: false, error: "An unexpected error occurred" }
-  }
+// Older clients cannot use a historic unsubscribe link to restore consent.
+export async function resubscribeByToken(_token: string): Promise<UnsubscribeResult> {
+  return { success: false, error: "Please use the newsletter signup form and confirm your email to subscribe again." }
 }

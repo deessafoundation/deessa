@@ -87,7 +87,7 @@ export function CampaignComposerDialog({
   const previewHtml = buildNewsletterEmailHtml({
     subscriberName: "Valued Supporter",
     subject: subject || "Community Bulletin Preview",
-    previewText: previewText || "Monthly foundation insights and updates",
+    previewText: previewText || "Foundation news and updates",
     contentHtml: contentHtml || "<p>Email content goes here...</p>",
     unsubscribeUrl: "https://deessafoundation.com/unsubscribe?token=preview-token",
     isTest: true,
@@ -507,7 +507,7 @@ export function CampaignComposerDialog({
             <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs space-y-1">
               <div className="flex items-center gap-1.5 text-foreground font-medium">
                 <CheckCircle2 className="size-3.5 text-emerald-600" />
-                CAN-SPAM Compliant with 1-click unsubscribe
+                Includes an unsubscribe link; sender configuration required
               </div>
               <div className="flex items-center gap-1.5 text-foreground font-medium">
                 <CheckCircle2 className="size-3.5 text-emerald-600" />

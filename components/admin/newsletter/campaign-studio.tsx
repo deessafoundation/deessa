@@ -1195,7 +1195,7 @@ export function CampaignStudio({
               <span>Confirm Community Broadcast</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              You are about to broadcast this newsletter campaign to your entire active subscriber community.
+              You are about to broadcast this newsletter campaign to up to 50 confirmed, active subscribers. Larger lists require a delivery queue.
             </DialogDescription>
           </DialogHeader>
 
@@ -1225,7 +1225,7 @@ export function CampaignStudio({
                 <span>Live broadcasts cannot be reversed</span>
               </p>
               <p className="text-[11px] leading-relaxed">
-                Once confirmed, the dispatcher will send individual personalized emails containing unique 1-click unsubscribe links to every active subscriber.
+                Once confirmed, the dispatcher will send individual personalized emails containing unique 1-click unsubscribe links to every confirmed, active subscriber.
               </p>
             </div>
 
