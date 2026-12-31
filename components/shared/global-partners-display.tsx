@@ -12,8 +12,21 @@ export interface GlobalPartnersDisplayProps {
   id?: string
 }
 
+const DEVANAGARI_START_RE = /^[\u0900-\u097F]/
+
 function cleanPartnerName(name: string): string {
   return name.replace(/\s+/g, " ").trim()
+}
+
+function comparePartnerNames(a: string, b: string): number {
+  const aIsNepali = DEVANAGARI_START_RE.test(a)
+  const bIsNepali = DEVANAGARI_START_RE.test(b)
+
+  if (aIsNepali && !bIsNepali) return -1
+  if (!aIsNepali && bIsNepali) return 1
+
+  const locale = aIsNepali ? "ne" : "en"
+  return a.localeCompare(b, locale, { sensitivity: "base", numeric: true })
 }
 
 /**
@@ -62,6 +75,9 @@ export async function GlobalPartnersDisplay({
   if (partners.length === 0) {
     return null
   }
+
+  // Sort Nepali (Devanagari) partner names first, followed by A–Z (English/Latin)
+  partners.sort((a, b) => comparePartnerNames(a.name, b.name))
 
   return (
     <GlobalPartnersMarquee
