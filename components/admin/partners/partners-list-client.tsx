@@ -22,6 +22,7 @@ import {
   Layers,
   ArrowUpDown,
   Check,
+  Download,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -63,16 +64,22 @@ import {
 import {
   type PartnerWithUsage,
   type EventOption,
+  type HomepageShowcaseData,
   togglePartnerPublishedAction,
   deletePartner,
   promotePartnerToGlobalAction,
 } from "@/lib/actions/admin-partners"
 import { PartnerModal } from "./partner-modal"
+import { HomepagePartnersConfigCard } from "./homepage-partners-config-card"
+import { BulkImportEventPartnersDialog } from "./bulk-import-event-partners-dialog"
+import { PartnersEditor } from "@/components/admin/events/partners-editor"
+import type { HomepagePartnersConfig } from "@/lib/types/homepage-settings"
+import { DEFAULT_HOMEPAGE_PARTNERS_CONFIG } from "@/lib/types/homepage-settings"
 import { notifications } from "@/lib/notifications"
 import { cn } from "@/lib/utils"
 import styles from "./partners.module.css"
 
-export type DirectoryScope = "global" | "events" | "all"
+export type DirectoryScope = "showcase" | "global" | "events" | "all"
 type PartnerTypeFilter = "all" | "partner" | "sponsor" | "donor"
 type StatusFilter = "all" | "published" | "hidden"
 type SortOption = "name-asc" | "name-desc" | "newest" | "oldest" | "usage"
@@ -80,6 +87,8 @@ type SortOption = "name-asc" | "name-desc" | "newest" | "oldest" | "usage"
 interface PartnersListClientProps {
   initialPartners: PartnerWithUsage[]
   initialEvents?: EventOption[]
+  initialHomepageConfig?: HomepagePartnersConfig
+  initialShowcaseData?: HomepageShowcaseData
 }
 
 function parsePartnerDescriptionText(descriptionStr?: string | null): string {
@@ -95,11 +104,17 @@ function parsePartnerDescriptionText(descriptionStr?: string | null): string {
   return descriptionStr
 }
 
-export function PartnersListClient({ initialPartners, initialEvents = [] }: PartnersListClientProps) {
+export function PartnersListClient({
+  initialPartners,
+  initialEvents = [],
+  initialHomepageConfig = DEFAULT_HOMEPAGE_PARTNERS_CONFIG,
+  initialShowcaseData = { categories: [], linkedPartners: [], availablePartners: [] },
+}: PartnersListClientProps) {
   const router = useRouter()
   const [partners, setPartners] = useState<PartnerWithUsage[]>(initialPartners)
   const [prevInitial, setPrevInitial] = useState(initialPartners)
   const [isPending, startTransition] = useTransition()
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false)
 
   // Sync state if server props change
   if (initialPartners !== prevInitial) {
@@ -465,10 +480,46 @@ export function PartnersListClient({ initialPartners, initialEvents = [] }: Part
       </div>
 
       {/* ──────────────────────────────────────────
+          HOMEPAGE PARTNERS DISPLAY (MUTUALLY EXCLUSIVE)
+          ────────────────────────────────────────── */}
+      <HomepagePartnersConfigCard
+        initialConfig={initialHomepageConfig}
+        events={events}
+      />
+
+      {/* ──────────────────────────────────────────
           PRIMARY SCOPE SEGMENTED RAIL
           ────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/70 pb-4">
-        <div className="inline-flex items-center rounded-xl bg-muted/60 p-1 border border-border/60 text-xs sm:text-sm">
+        <div className="inline-flex flex-wrap items-center rounded-xl bg-muted/60 p-1 border border-border/60 text-xs sm:text-sm">
+          <button
+            type="button"
+            onClick={() => setSelectedScope("showcase")}
+            className={cn(
+              "relative overflow-hidden flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-semibold transition-all duration-200 cursor-pointer border",
+              selectedScope === "showcase"
+                ? "bg-gradient-to-br from-primary to-primary/85 text-primary-foreground border-primary/40 shadow-sm shadow-primary/25 scale-[1.01]"
+                : "border-transparent text-muted-foreground hover:bg-background/80 hover:text-primary hover:border-border/60"
+            )}
+          >
+            <Sparkles className="size-4 shrink-0" />
+            <span>Global Showcase</span>
+            <Badge
+              variant="secondary"
+              className={cn(
+                "ml-1 text-[11px] px-1.5 py-0 h-4.5 font-bold transition-colors",
+                selectedScope === "showcase"
+                  ? "bg-white/25 text-white border-transparent"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {initialShowcaseData.linkedPartners.length}
+            </Badge>
+            {selectedScope === "showcase" && (
+              <div className="absolute inset-0 rounded-lg bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-100 animate-shimmer pointer-events-none" />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setSelectedScope("global")}
@@ -555,7 +606,7 @@ export function PartnersListClient({ initialPartners, initialEvents = [] }: Part
         </div>
 
         {/* Quick Event Filter Dropdown when in 'events' or 'all' scope */}
-        {selectedScope !== "global" && events.length > 0 && (
+        {(selectedScope === "events" || selectedScope === "all") && events.length > 0 && (
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground shrink-0">Filter Event:</span>
             <Select value={selectedEventId} onValueChange={setSelectedEventId}>
@@ -577,6 +628,44 @@ export function PartnersListClient({ initialPartners, initialEvents = [] }: Part
         )}
       </div>
 
+      {/* ──────────────────────────────────────────
+          GLOBAL SHOWCASE EDITOR (Same UX as Event Partners Tab)
+          ────────────────────────────────────────── */}
+      {selectedScope === "showcase" ? (
+        <>
+          <PartnersEditor
+            contextType="homepage"
+            contextId={null}
+            categories={initialShowcaseData.categories}
+            availablePartners={initialShowcaseData.availablePartners}
+            linkedPartners={initialShowcaseData.linkedPartners}
+            onUpdate={() => router.refresh()}
+            extraHeaderActions={
+              events.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsBulkImportOpen(true)}
+                  className="h-9 shadow-xs font-medium cursor-pointer"
+                >
+                  <Download className="mr-1.5 h-4 w-4" />
+                  Import from Event
+                </Button>
+              ) : undefined
+            }
+          />
+
+          <BulkImportEventPartnersDialog
+            isOpen={isBulkImportOpen}
+            onClose={() => setIsBulkImportOpen(false)}
+            events={events}
+            globalCategories={initialShowcaseData.categories}
+            onImported={() => router.refresh()}
+          />
+        </>
+      ) : (
+      <>
       {/* ──────────────────────────────────────────
           KPI METRIC STRIP (4 Cards)
           ────────────────────────────────────────── */}
@@ -1388,6 +1477,8 @@ export function PartnersListClient({ initialPartners, initialEvents = [] }: Part
             })
           )}
         </div>
+      )}
+      </>
       )}
 
       {/* ──────────────────────────────────────────

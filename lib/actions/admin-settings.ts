@@ -2,9 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { after } from "next/server"
 import { getCurrentAdmin } from "./admin-auth"
 import { validateSetting } from "@/lib/validations/settings"
 import { logAdminActivity } from "@/lib/audit/audit-logger"
+import { normalizeHeroSlots, gallerySourceAvailable } from "@/lib/events/hero"
 
 export async function getSiteSettings() {
   const supabase = await createClient()
@@ -38,8 +40,20 @@ export async function updateSiteSetting(key: string, value: Record<string, unkno
 
   const supabase = await createClient()
 
-  // Check if setting exists
-  const { data: existing } = await supabase.from("site_settings").select("id, value").eq("key", key).single()
+  const slots = key === "events_hero" ? normalizeHeroSlots(payloadToSave) : []
+  const ids = [...new Set(slots.flatMap((slot) => slot?.source === "event-gallery" ? [slot.eventId] : []))]
+  const [setting, sources] = await Promise.all([
+    supabase.from("site_settings").select("id, value").eq("key", key).maybeSingle(),
+    ids.length ? supabase.from("events").select("id,status,event_date,event_end_date,gallery").in("id", ids) : null,
+  ])
+  if (setting.error) return { error: setting.error.message }
+  const existing = setting.data
+  if (sources?.error) return { error: "Could not verify gallery photos. Please retry." }
+  for (const [index, slot] of slots.entries()) {
+    if (slot?.source === "event-gallery" && !gallerySourceAvailable(sources?.data?.find((event) => event.id === slot.eventId), slot.url)) {
+      return { error: `Image ${index + 1} is no longer available. Replace it or restore its default.` }
+    }
+  }
 
   let error
   if (existing) {
@@ -52,7 +66,7 @@ export async function updateSiteSetting(key: string, value: Record<string, unkno
 
   if (error) return { error: error.message }
 
-  await logAdminActivity({
+  const logUpdate = () => logAdminActivity({
     actorId: admin.id,
     actorEmail: admin.email,
     actorRole: admin.role,
@@ -65,8 +79,14 @@ export async function updateSiteSetting(key: string, value: Record<string, unkno
     newData: payloadToSave as Record<string, unknown>,
   })
 
+  if (key === "events_hero") {
+    after(logUpdate)
+    revalidatePath("/events")
+  } else {
+    await logUpdate()
+    revalidatePath("/")
+  }
   revalidatePath("/admin/settings")
-  revalidatePath("/")
   return { success: true }
 }
 

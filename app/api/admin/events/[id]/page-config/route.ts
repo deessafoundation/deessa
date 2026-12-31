@@ -6,7 +6,7 @@ import {
   mergeEventPageConfig,
 } from "@/lib/types/event-page-config"
 import { logAdminActivity } from "@/lib/audit/audit-logger"
-import { DECLARATION_BUCKET, DECLARATION_LANGUAGES, documentFilename } from "@/lib/types/event-declaration"
+import { DECLARATION_BUCKET, DECLARATION_LANGUAGES, documentFilename, documentUrl } from "@/lib/types/event-declaration"
 
 export async function GET(
   _request: Request,
@@ -55,13 +55,44 @@ export async function PUT(
     const { id } = await params
     const body = await request.json()
     const input = body?.config ?? body
-    const config = mergeEventPageConfig(input)
+
+    // Look up event slug first so slug-specific defaults (e.g. Summit 2026) merge consistently
+    const { data: eventRow } = await auth.supabase
+      .from("events")
+      .select("slug")
+      .eq("id", id)
+      .maybeSingle()
+
+    const config = mergeEventPageConfig(input, eventRow?.slug)
     const { declaration } = config
     if (input?.declaration?.background_url && !declaration.background_url) {
       return NextResponse.json({ error: "Upload the declaration background to Event Images." }, { status: 400 })
     }
     if (input?.declaration?.pdf_url && !declaration.pdf_url) {
       return NextResponse.json({ error: "Use a valid web URL or site path for each declaration link." }, { status: 400 })
+    }
+    const rawSignVideo = input?.declaration?.sign_language_video
+    if (rawSignVideo && typeof rawSignVideo === "object") {
+      const signUrlChecks: Array<[unknown, string]> = [
+        [rawSignVideo.stream_url, "video stream URL"],
+        [rawSignVideo.poster_url, "video poster URL"],
+        [rawSignVideo.captions_url, "captions/transcript URL"],
+        [rawSignVideo.fallback_url, "fallback video URL"],
+      ]
+      for (const [value, label] of signUrlChecks) {
+        if (typeof value === "string" && value.trim() && !documentUrl(value)) {
+          return NextResponse.json(
+            { error: `Enter a valid web URL or site path for the sign language ${label}.` },
+            { status: 400 }
+          )
+        }
+      }
+      if (Array.isArray(rawSignVideo.chapters) && rawSignVideo.chapters.length > 100) {
+        return NextResponse.json(
+          { error: "Sign language video supports up to 100 chapters." },
+          { status: 400 }
+        )
+      }
     }
     const folder = auth.supabase.storage.from(DECLARATION_BUCKET).getPublicUrl(id + "/").data.publicUrl
     for (const { key, label } of DECLARATION_LANGUAGES) {
@@ -102,13 +133,6 @@ export async function PUT(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
-
-    // Look up event slug for targeted revalidation
-    const { data: eventRow } = await auth.supabase
-      .from("events")
-      .select("slug")
-      .eq("id", id)
-      .maybeSingle()
 
     revalidatePath("/events")
     revalidatePath("/")

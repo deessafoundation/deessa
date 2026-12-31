@@ -21,12 +21,14 @@ import {
   getHomepageHeroCarousel,
   getHomepageTestimonials,
   getHomepageSEO,
+  getHomepagePartnersConfig,
 } from "@/lib/data/homepage-settings"
 import { getArtsContent, getHomepageArtworks } from "@/lib/data/artworks"
 import { HomeArtFeature } from "@/components/arts/home-art-feature"
 import { CommunitySection } from "@/components/facebook-posts/community-section"
 import { getHomepageFacebookPosts } from "@/lib/data/facebook-posts"
 import { PartnersDisplay, PartnersDisplaySkeleton } from "@/components/shared/partners-display"
+import { GlobalPartnersDisplay, GlobalPartnersDisplaySkeleton } from "@/components/shared/global-partners-display"
 import { SummitThankYouSection } from "@/components/homepage/summit-thank-you-section"
 import { showSummitVideoLink } from "@/lib/data/event-page-config"
 import { getPageMetadata } from "@/lib/seo/page-metadata"
@@ -45,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   // Fetch CMS data for homepage
-  const [storySettings, whatWeDoSettings, heroCarouselSettings, testimonialsSettings, homeArtworks, communityPosts, showVideo] = await Promise.all([
+  const [storySettings, whatWeDoSettings, heroCarouselSettings, testimonialsSettings, homeArtworks, communityPosts, showVideo, partnersConfig] = await Promise.all([
     getHomepageStory(),
     getHomepageWhatWeDo(),
     getHomepageHeroCarousel(),
@@ -53,6 +55,7 @@ export default async function HomePage() {
     getHomepageArtworks(),
     getHomepageFacebookPosts(),
     showSummitVideoLink(),
+    getHomepagePartnersConfig(),
   ])
   const artsContent = homeArtworks.length ? await getArtsContent() : null
 
@@ -113,10 +116,12 @@ export default async function HomePage() {
       {/* 2. NEPAL ACCESSIBILITY SUMMIT 2026 — thank-you poster + closing video */}
       <SummitThankYouSection showVideo={showVideo} />
 
-      {/* 3. PARTNERS & COLLABORATORS */}
-      <Suspense fallback={<PartnersDisplaySkeleton />}>
-        <PartnersDisplay />
-      </Suspense>
+      {/* 3. EVENT PARTNERS (shown below hero when mode === "event") */}
+      {partnersConfig.mode === "event" && partnersConfig.eventId && (
+        <Suspense fallback={<PartnersDisplaySkeleton />}>
+          <PartnersDisplay contextType="event" contextId={partnersConfig.eventId} />
+        </Suspense>
+      )}
 
       {/* 3. OUR STORY - CMS POWERED */}
       <OurStorySection story={storySettings} />
@@ -135,6 +140,13 @@ export default async function HomePage() {
 
       {/* 8. TESTIMONIALS - CMS POWERED */}
       <TestimonialsSection testimonials={testimonialsSettings} />
+
+      {/* 9. GLOBAL PARTNERS (shown below Global Voices testimonials when mode === "global") */}
+      {partnersConfig.mode === "global" && (
+        <Suspense fallback={<GlobalPartnersDisplaySkeleton />}>
+          <GlobalPartnersDisplay />
+        </Suspense>
+      )}
 
       <CommunitySection posts={communityPosts} />
 

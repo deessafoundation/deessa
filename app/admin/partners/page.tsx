@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { getCurrentAdmin } from "@/lib/actions/admin-auth"
-import { getPartners, getPartnerEvents } from "@/lib/actions/admin-partners"
+import { getPartners, getPartnerEvents, getHomepageShowcaseData } from "@/lib/actions/admin-partners"
+import { getHomepagePartnersConfig } from "@/lib/data/homepage-settings"
 import { hasPermission } from "@/lib/types/admin"
 import { PartnersListClient } from "@/components/admin/partners/partners-list-client"
 
@@ -20,10 +21,19 @@ export default async function PartnersPage() {
   const canManagePartners = hasPermission(admin.role, "partners") || hasPermission(admin.role, "settings")
   if (!canManagePartners) redirect("/admin")
 
-  const [partners, events] = await Promise.all([
+  const [partners, events, homepageConfig, showcaseData] = await Promise.all([
     getPartners(),
     getPartnerEvents(),
+    getHomepagePartnersConfig(),
+    getHomepageShowcaseData(),
   ])
 
-  return <PartnersListClient initialPartners={partners} initialEvents={events} />
+  return (
+    <PartnersListClient
+      initialPartners={partners}
+      initialEvents={events}
+      initialHomepageConfig={homepageConfig}
+      initialShowcaseData={showcaseData}
+    />
+  )
 }

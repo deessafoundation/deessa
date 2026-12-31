@@ -49,6 +49,7 @@ import { Facebook, Twitter, Instagram, Linkedin, Youtube } from "@/components/sh
 import { updateSiteSetting } from "@/lib/actions/admin-settings"
 import { FileUpload } from "../media/file-upload"
 import { GalleryManager } from "./gallery-manager"
+import { EventsHeroEditor } from "./events-hero-editor"
 import { notifications } from "@/lib/notifications"
 import { cn } from "@/lib/utils"
 import { Separator } from "@/components/ui/separator"
@@ -1073,6 +1074,7 @@ export function SiteSettingsForm({ settings }: SiteSettingsFormProps) {
                 <CardDescription className="text-base">Configure hero images and content for each page of your website</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6 pt-6">
+                <EventsHeroEditor initialValue={eventsHero} />
                 <div className="grid gap-6 md:grid-cols-2">
                   {[
                     { key: "about", label: "About Page", current: aboutHero },
@@ -1081,7 +1083,6 @@ export function SiteSettingsForm({ settings }: SiteSettingsFormProps) {
                     { key: "press", label: "Press Page", current: pressHero },
                     { key: "programs", label: "Programs Page", current: programsHero },
                     { key: "stories", label: "Stories Page", current: storiesHero },
-                    { key: "events", label: "Events Page", current: eventsHero },
                     { key: "get_involved", label: "Get Involved Page", current: getInvolvedHero },
                     { key: "donate", label: "Donate Page", current: donateHero },
                   ].map((page) => (

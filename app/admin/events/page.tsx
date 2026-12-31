@@ -158,12 +158,20 @@ export default function EventsPage() {
             Manage summits, workshops, ticketing, and attendee registrations.
           </p>
         </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button asChild variant="outline" className="gap-1.5">
+            <Link href="/admin/settings?tab=events-hero">
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              Edit Events Hero
+            </Link>
+          </Button>
         <Button asChild className="w-full sm:w-auto shadow-2xs gap-1.5 font-medium">
           <Link href="/admin/events/new">
             <Plus className="h-4 w-4" />
             Create Event
           </Link>
         </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}

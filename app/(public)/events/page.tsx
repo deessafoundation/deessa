@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
+import { getEventsHeroSettings } from "@/lib/data/site-settings"
 import { getPageMetadata } from "@/lib/seo/page-metadata"
 import { EventsLanding, type ListingEvent } from "@/components/events/events-landing"
 export const revalidate = 300
@@ -29,7 +30,7 @@ async function getPublishedEvents(): Promise<ListingEvent[] | null> {
 }
 
 export default async function EventsPage() {
-  const events = await getPublishedEvents()
+  const [events, heroImages] = await Promise.all([getPublishedEvents(), getEventsHeroSettings()])
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Kathmandu", year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(new Date())
@@ -38,5 +39,5 @@ export default async function EventsPage() {
 
   const listings: ListingEvent[] = [...(events ?? [])]
     .sort((a, b) => a.event_date.localeCompare(b.event_date))
-  return <EventsLanding events={listings} unavailable={events === null} today={today} />
+  return <EventsLanding events={listings} unavailable={events === null} today={today} heroImages={heroImages} />
 }

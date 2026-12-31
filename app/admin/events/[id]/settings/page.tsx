@@ -1,5 +1,12 @@
 import { Suspense } from "react"
+import { redirect } from "next/navigation"
 import { EventSettingsClient } from "@/components/admin/events/event-settings-client"
+import { createClient } from "@/lib/supabase/server"
+import { getCachedAdminUser } from "@/lib/supabase/get-admin-user"
+import {
+  loadEventPageConfig,
+  loadEventSettingsData,
+} from "@/lib/data/admin-event-settings"
 import { Loader2 } from "lucide-react"
 
 export default async function EventSettingsPage({
@@ -7,7 +14,18 @@ export default async function EventSettingsPage({
 }: {
   params: Promise<{ id: string }>
 }) {
+  const adminUser = await getCachedAdminUser()
+  if (!adminUser || !adminUser.is_active) {
+    redirect("/admin/login")
+  }
+
   const { id } = await params
+  const supabase = await createClient()
+  const initialData = await loadEventSettingsData(supabase, id)
+  const initialPageConfig = initialData
+    ? await loadEventPageConfig(supabase, id, initialData.event.slug)
+    : null
+
   return (
     <Suspense
       fallback={
@@ -17,7 +35,11 @@ export default async function EventSettingsPage({
         </div>
       }
     >
-      <EventSettingsClient eventId={id} />
+      <EventSettingsClient
+        eventId={id}
+        initialData={initialData ?? undefined}
+        initialPageConfig={initialPageConfig ?? undefined}
+      />
     </Suspense>
   )
 }

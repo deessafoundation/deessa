@@ -1,6 +1,6 @@
 import React from "react"
 import { getContextPartners } from "@/lib/data/context-partners"
-import type { ContextType, ContextPartnerDetailed, CategoryKey } from "@/lib/types/partners"
+import type { ContextType, ContextPartnerDetailed } from "@/lib/types/partners"
 import { parsePartnerMetadata, type PartnerMetadata } from "@/lib/types/partners"
 import styles from "./partners-display.module.css"
 import { cn } from "@/lib/utils"

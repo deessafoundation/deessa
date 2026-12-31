@@ -192,12 +192,12 @@ export function MissionVisionSection() {
             introClassName="max-w-3xl"
             intro={
               <div className="space-y-3.5">
-                <p className="font-comic text-base sm:text-lg leading-relaxed text-[#143247] font-medium">
+                <p className="font-comic text-base sm:text-lg leading-relaxed font-medium text-[#143247]">
                   Every child is unique, with their own innate strengths, boundless potential, and inherent dignity. Yet,
                   many children with disabilities continue to face persistent barriers to education, acceptance,
                   participation, and equal opportunities.
                 </p>
-                <p className="font-comic text-sm sm:text-base leading-relaxed text-[#445E7B]">
+                <p className="font-comic text-base sm:text-lg leading-relaxed font-medium text-[#143247]">
                   At <span className="lowercase font-bold text-[#063F5B]">deessa</span> Foundation, we believe that differences
                   should never be a reason for exclusion. We work alongside children, families, educators, and communities
                   to promote awareness, strengthen understanding, advocate for inclusion, and create environments where every

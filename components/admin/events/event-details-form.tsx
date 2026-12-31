@@ -27,6 +27,7 @@ import { updateEvent } from "@/lib/actions/events-module/event-crud"
 import { notifications } from "@/lib/notifications"
 import type { EventModuleEvent, EventCategory } from "@/lib/types/events-module"
 import type { EventPageConfig, HeroLayoutMode } from "@/lib/types/event-page-config"
+import { useOptionalEventPageConfig } from "./event-page-config-context"
 
 interface EventDetailsFormProps {
   event: EventModuleEvent
@@ -100,11 +101,23 @@ export function EventDetailsForm({ event, onSave }: EventDetailsFormProps) {
     registrationCloseAt: event.registration_close_at ? new Date(event.registration_close_at).toISOString() : null,
   }))
 
-  // Hero & Page Layout config (unified into Details tab single save)
-  const [pageConfig, setPageConfig] = useState<EventPageConfig | null>(null)
-  const [savedPageConfig, setSavedPageConfig] = useState<EventPageConfig | null>(null)
+  // Hero & Page Layout config (unified into Details tab single save; reuses shared context when available)
+  const sharedPageConfig = useOptionalEventPageConfig()
+  const [pageConfig, setPageConfig] = useState<EventPageConfig | null>(
+    sharedPageConfig?.config ?? null
+  )
+  const [savedPageConfig, setSavedPageConfig] = useState<EventPageConfig | null>(
+    sharedPageConfig?.config ?? null
+  )
 
   useEffect(() => {
+    if (sharedPageConfig) {
+      if (sharedPageConfig.config) {
+        setSavedPageConfig(sharedPageConfig.config)
+        setPageConfig((prev) => prev ?? sharedPageConfig.config)
+      }
+      return
+    }
     let active = true
     fetch(`/api/admin/events/${event.id}/page-config`)
       .then((r) => r.json())
@@ -118,7 +131,7 @@ export function EventDetailsForm({ event, onSave }: EventDetailsFormProps) {
     return () => {
       active = false
     }
-  }, [event.id])
+  }, [event.id, sharedPageConfig])
 
   const isHeroDirty = Boolean(
     pageConfig &&
@@ -300,6 +313,7 @@ export function EventDetailsForm({ event, onSave }: EventDetailsFormProps) {
         if (!res.ok) throw new Error(json.error || "Failed to save hero & layout settings")
         setPageConfig(json.config)
         setSavedPageConfig(json.config)
+        sharedPageConfig?.setConfigData(json.config)
       } catch (err) {
         notifications.showError({
           description: err instanceof Error ? err.message : "Event details saved, but hero layout failed to save.",

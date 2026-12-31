@@ -9,26 +9,46 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { notifications } from "@/lib/notifications"
 import type { EventPageConfig, HeroLayoutMode, VisibilityMode } from "@/lib/types/event-page-config"
+import { useOptionalEventPageConfig } from "./event-page-config-context"
 import { Eye, FormInput, LayoutTemplate, Loader2, Save } from "lucide-react"
 
 function useEventPageConfigSlice(eventId: string) {
-  const [config, setConfig] = useState<EventPageConfig | null>(null)
-  const [saving, setSaving] = useState(false)
+  const shared = useOptionalEventPageConfig()
+  const [localConfig, setLocalConfig] = useState<EventPageConfig | null>(null)
+  const [draftConfig, setDraftConfig] = useState<EventPageConfig | null>(null)
+  const [localSaving, setLocalSaving] = useState(false)
 
+  // Only fetch standalone when rendered outside EventPageConfigProvider
   useEffect(() => {
+    if (shared) return
     let active = true
     fetch(`/api/admin/events/${eventId}/page-config`)
       .then((r) => r.json())
       .then((res) => {
-        if (active && res?.config) setConfig(res.config)
+        if (active && res?.config) setLocalConfig(res.config)
       })
       .catch(() => {})
     return () => {
       active = false
     }
-  }, [eventId])
+  }, [eventId, shared])
+
+  const sourceConfig = shared ? shared.config : localConfig
+
+  // Keep draft synced to shared config whenever source updates externally
+  useEffect(() => {
+    setDraftConfig(sourceConfig)
+  }, [sourceConfig])
+
+  const config = draftConfig ?? sourceConfig
+  const saving = shared ? shared.saving : localSaving
 
   async function savePatch(patch: Partial<EventPageConfig>, successMsg = "Display setting saved") {
+    if (shared) {
+      const saved = await shared.savePatch(patch, successMsg)
+      if (saved) setDraftConfig(saved)
+      return
+    }
     if (!config) return
     const nextConfig: EventPageConfig = {
       ...config,
@@ -42,8 +62,9 @@ function useEventPageConfigSlice(eventId: string) {
         ...(patch.external_link || {}),
       },
     }
-    setConfig(nextConfig)
-    setSaving(true)
+    setLocalConfig(nextConfig)
+    setDraftConfig(nextConfig)
+    setLocalSaving(true)
     try {
       const res = await fetch(`/api/admin/events/${eventId}/page-config`, {
         method: "PUT",
@@ -52,18 +73,19 @@ function useEventPageConfigSlice(eventId: string) {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Failed to save setting")
-      setConfig(data.config)
+      setLocalConfig(data.config)
+      setDraftConfig(data.config)
       notifications.showSuccess({ description: successMsg })
     } catch (err) {
       notifications.showError({
         description: err instanceof Error ? err.message : "Failed to save setting",
       })
     } finally {
-      setSaving(false)
+      setLocalSaving(false)
     }
   }
 
-  return { config, setConfig, saving, savePatch }
+  return { config, setConfig: setDraftConfig, saving, savePatch }
 }
 
 export function PricingVisibilityControls({ eventId }: { eventId: string }) {

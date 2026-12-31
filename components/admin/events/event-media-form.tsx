@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useRef, useCallback, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useRef, useCallback, useEffect, useMemo } from "react"
+import { arrayMove } from "@dnd-kit/sortable"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -25,12 +25,13 @@ import {
   AlertTriangle,
   Link2,
   Save,
-  ImageOff,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { updateEvent } from "@/lib/actions/events-module/event-crud"
 import { notifications } from "@/lib/notifications"
 import type { EventModuleEvent } from "@/lib/types/events-module"
+import { EventMediaGallery, GalleryImage, type GalleryPhoto } from "./event-media-gallery"
+import { useOptionalEventPageConfig } from "./event-page-config-context"
 
 function MediaPreviewImage({
   src,
@@ -43,43 +44,7 @@ function MediaPreviewImage({
   className?: string
   priority?: boolean
 }) {
-  const [loaded, setLoaded] = useState(false)
-  const [errored, setErrored] = useState(false)
-
-  useEffect(() => {
-    setLoaded(false)
-    setErrored(false)
-  }, [src])
-
-  if (errored) {
-    return (
-      <div className={`flex flex-col items-center justify-center bg-muted/50 text-muted-foreground ${className || ""}`}>
-        <ImageOff className="size-5 mb-1 opacity-60" />
-        <span className="text-[10px]">Failed to load</span>
-      </div>
-    )
-  }
-
-  return (
-    <div className="relative w-full h-full">
-      {!loaded && (
-        <div className="absolute inset-0 animate-pulse bg-muted" aria-hidden="true" />
-      )}
-      <img
-        src={src}
-        alt={alt}
-        loading={priority ? "eager" : "lazy"}
-        decoding="async"
-        fetchPriority={priority ? "auto" : "low"}
-        onLoad={() => setLoaded(true)}
-        onError={() => {
-          setLoaded(true)
-          setErrored(true)
-        }}
-        className={`${className || ""} transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
-      />
-    </div>
-  )
+  return <GalleryImage src={src} alt={alt} className={className} priority={priority} />
 }
 
 interface EventMediaFormProps {
@@ -91,6 +56,8 @@ const BUCKET = "event-images"
 const MAX_SIZE_MB = 5
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024
 const ACCEPTED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]
+const MAX_GALLERY = 15
+const MAX_REORDER_HISTORY = 20
 
 function getStoragePathFromUrl(url: string, bucket: string): string | null {
   if (!url) return null
@@ -101,18 +68,62 @@ function getStoragePathFromUrl(url: string, bucket: string): string | null {
 }
 
 export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
-  const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [bannerUrl, setBannerUrl] = useState(event.banner_url || "")
   const [imageUrl, setImageUrl] = useState(event.image || "")
-  const MAX_GALLERY = 15
-  const [gallery, setGallery] = useState<string[]>(event.gallery || [])
+  // Keep each photo's identity independent of its position, even for repeated URLs.
+  const [photos, setPhotos] = useState<GalleryPhoto[]>(() =>
+    (event.gallery || []).map((url, index) => ({ id: `photo-${index}`, url }))
+  )
+  const [reorderHistory, setReorderHistory] = useState<GalleryPhoto[][]>([])
+  const gallery = useMemo(() => photos.map((photo) => photo.url), [photos])
+  const nextPhotoId = useRef(photos.length)
+  const photosRef = useRef(photos)
+  photosRef.current = photos
+
   const [newGalleryUrl, setNewGalleryUrl] = useState("")
   const [albumUrl, setAlbumUrl] = useState("")
   const [initialAlbumUrl, setInitialAlbumUrl] = useState("")
   const [uploadingField, setUploadingField] = useState<string | null>(null)
+  const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null)
+  const galleryBusy = isLoading || uploadingField !== null || uploadingPhotoId !== null
+
+  const galleryBusyRef = useRef(galleryBusy)
+  galleryBusyRef.current = galleryBusy
+
+  const handleMoveById = useCallback((photoId: string, toIndex: number) => {
+    if (galleryBusyRef.current) return
+    setPhotos((current) => {
+      const fromIndex = current.findIndex((p) => p.id === photoId)
+      if (fromIndex === -1 || fromIndex === toIndex || toIndex < 0 || toIndex >= current.length) {
+        return current
+      }
+      setReorderHistory((history) => [...history.slice(-(MAX_REORDER_HISTORY - 1)), current])
+      return arrayMove(current, fromIndex, toIndex)
+    })
+  }, [])
+
+  const handleUndoReorder = useCallback(() => {
+    if (galleryBusyRef.current) return
+    setReorderHistory((history) => {
+      if (history.length === 0) return history
+      const previous = history[history.length - 1]
+      setPhotos(previous)
+      return history.slice(0, -1)
+    })
+  }, [])
+
+  const sharedPageConfig = useOptionalEventPageConfig()
 
   useEffect(() => {
+    if (sharedPageConfig) {
+      if (sharedPageConfig.config) {
+        const url = sharedPageConfig.config.glimpses?.photos_card?.url || ""
+        setAlbumUrl((prev) => (prev === initialAlbumUrl ? url : prev))
+        setInitialAlbumUrl(url)
+      }
+      return
+    }
     let active = true
     fetch(`/api/admin/events/${event.id}/page-config`)
       .then((r) => r.json())
@@ -126,10 +137,10 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
     return () => {
       active = false
     }
-  }, [event.id])
+  }, [event.id, sharedPageConfig, initialAlbumUrl])
   const [showBannerUrl, setShowBannerUrl] = useState(false)
   const [showImageUrl, setShowImageUrl] = useState(false)
-  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; url: string; field: string; index?: number }>({
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; url: string; field: string; photoId?: string }>({
     open: false,
     url: "",
     field: "",
@@ -261,16 +272,18 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
   }
 
   // Remove image (from form + storage)
-  async function handleRemove(field: string, url: string, index?: number) {
+  async function handleRemove(field: string, url: string, photoId?: string) {
     if (field === "banner") {
       await deleteFromStorage(url)
       setBannerUrl("")
     } else if (field === "image") {
       await deleteFromStorage(url)
       setImageUrl("")
-    } else if (field === "gallery" && index !== undefined) {
-      await deleteFromStorage(url)
-      setGallery(gallery.filter((_, i) => i !== index))
+    } else if (field === "gallery" && photoId) {
+      const current = photosRef.current
+      if (!current.some((item) => item.id !== photoId && item.url === url)) await deleteFromStorage(url)
+      setPhotos((prev) => prev.filter((photo) => photo.id !== photoId))
+      setReorderHistory([])
     }
     setDeleteDialog({ open: false, url: "", field: "" })
     notifications.showSuccess({ description: "Image removed" })
@@ -278,6 +291,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
 
   // Add gallery image from URL
   function addGalleryImage() {
+    if (galleryBusy) return
     if (gallery.length >= MAX_GALLERY) {
       notifications.showError({ description: `Maximum ${MAX_GALLERY} images allowed` })
       return
@@ -285,7 +299,9 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
     if (newGalleryUrl.trim()) {
       try {
         new URL(newGalleryUrl)
-        setGallery([...gallery, newGalleryUrl.trim()])
+        const photo = { id: `photo-${nextPhotoId.current++}`, url: newGalleryUrl.trim() }
+        setPhotos((current) => [...current, photo])
+        setReorderHistory([])
         setNewGalleryUrl("")
       } catch {
         notifications.showError({ description: "Invalid URL format" })
@@ -293,26 +309,37 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
     }
   }
 
-  // Replace a single gallery image cleanly without double-uploading
-  async function handleReplaceGalleryItem(index: number, file: File) {
+  // Replace a single gallery image cleanly using stable photoId
+  const handleReplaceById = useCallback(async (photoId: string, file: File) => {
     const validationError = validateFile(file)
     if (validationError) {
       notifications.showError({ description: validationError })
       return
     }
-    const oldUrl = gallery[index]
-    setUploadingField(`gallery-${index}`)
+    const current = photosRef.current
+    const target = current.find((p) => p.id === photoId)
+    if (!target) return
+    const oldUrl = target.url
+    setUploadingPhotoId(photoId)
     const newUrl = await uploadFile(file)
-    setUploadingField(null)
+    setUploadingPhotoId(null)
     if (newUrl) {
-      setGallery((prev) => prev.map((item, i) => (i === index ? newUrl : item)))
-      if (oldUrl) void deleteFromStorage(oldUrl)
+      setPhotos((prev) => prev.map((photo) => (photo.id === photoId ? { ...photo, url: newUrl } : photo)))
+      setReorderHistory([])
+      if (oldUrl && !photosRef.current.some((item) => item.id !== photoId && item.url === oldUrl)) {
+        void deleteFromStorage(oldUrl)
+      }
       notifications.showSuccess({ description: "Gallery image replaced" })
     }
-  }
+  }, [])
+
+  const handleRequestDeleteById = useCallback((photoId: string, url: string) => {
+    setDeleteDialog({ open: true, url, field: "gallery", photoId })
+  }, [])
 
   // Add gallery image from file (parallelized)
   async function handleGalleryUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    if (galleryBusy) return
     const files = e.target.files
     if (!files) return
 
@@ -344,7 +371,9 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
     const newUrls = results.filter((u): u is string => Boolean(u))
 
     if (newUrls.length > 0) {
-      setGallery((prev) => [...prev, ...newUrls])
+      const additions = newUrls.map((url) => ({ id: `photo-${nextPhotoId.current++}`, url }))
+      setPhotos((current) => [...current, ...additions])
+      setReorderHistory([])
       const skipped = Array.from(files).length - newUrls.length
       if (skipped > 0) {
         notifications.showSuccess({ description: `${newUrls.length} uploaded, ${skipped} skipped (limit: ${MAX_GALLERY})` })
@@ -370,15 +399,18 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
     const trimmedAlbum = albumUrl.trim()
     if (!result.error && trimmedAlbum !== initialAlbumUrl) {
       try {
-        const res = await fetch(`/api/admin/events/${event.id}/page-config`)
-        const json = await res.json()
-        const currentConfig = json?.config || {}
+        let currentConfig = sharedPageConfig?.config
+        if (!currentConfig) {
+          const res = await fetch(`/api/admin/events/${event.id}/page-config`)
+          const json = await res.json()
+          currentConfig = json?.config
+        }
         const updatedConfig = {
-          ...currentConfig,
+          ...(currentConfig || {}),
           glimpses: {
-            ...(currentConfig.glimpses || {}),
+            ...(currentConfig?.glimpses || {}),
             photos_card: {
-              ...(currentConfig.glimpses?.photos_card || {}),
+              ...(currentConfig?.glimpses?.photos_card || {}),
               url: trimmedAlbum,
             },
           },
@@ -391,6 +423,10 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
         if (!putRes.ok) {
           albumError = "Media saved, but failed to save external album link"
         } else {
+          const putJson = await putRes.json().catch(() => null)
+          if (putJson?.config) {
+            sharedPageConfig?.setConfigData(putJson.config)
+          }
           setInitialAlbumUrl(trimmedAlbum)
         }
       } catch {
@@ -406,6 +442,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
       notifications.showError({ description: albumError })
     } else {
       notifications.showSuccess({ description: "Media saved successfully" })
+      setReorderHistory([])
       setSavedSnapshot({
         bannerUrl,
         imageUrl,
@@ -431,7 +468,11 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
                 Hero image for the event detail page. Recommended: 1920x600px
               </p>
             </div>
-            {bannerUrl && <Badge variant="secondary" className="bg-green-100 text-green-700 shrink-0"><Check className="size-3 mr-1" /> Set</Badge>}
+            {bannerUrl && (
+              <Badge variant="secondary" className="shrink-0 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Check className="mr-1 size-3" /> Set
+              </Badge>
+            )}
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-6">
@@ -579,7 +620,11 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
                 Image shown on event cards. Recommended: 400x300px
               </p>
             </div>
-            {imageUrl && <Badge variant="secondary" className="bg-green-100 text-green-700 shrink-0"><Check className="size-3 mr-1" /> Set</Badge>}
+            {imageUrl && (
+              <Badge variant="secondary" className="shrink-0 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Check className="mr-1 size-3" /> Set
+              </Badge>
+            )}
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-6">
@@ -718,100 +763,33 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
       </Card>
 
       {/* Gallery */}
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-border bg-muted/30 px-4 sm:px-6 py-3.5 sm:py-4">
-          <div className="flex items-center justify-between">
+      <Card>
+        <CardHeader className="rounded-t-xl border-b border-border bg-muted/30 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <CardTitle className="text-base font-semibold">Gallery</CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5 sm:mt-1">
-                Upload up to {MAX_GALLERY} highlight photos and optionally link a Google Drive or external album for all photos
+              <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1">
+                Upload up to {MAX_GALLERY} highlight photos and optionally link an external album for all photos
               </p>
             </div>
-            {gallery.length > 0 && <Badge variant="secondary" className="text-xs">{gallery.length}/{MAX_GALLERY} images</Badge>}
+            {gallery.length > 0 && (
+              <Badge variant="secondary" className="shrink-0 text-xs tabular-nums">
+                {gallery.length}/{MAX_GALLERY}
+              </Badge>
+            )}
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-6 space-y-4">
-          {/* Gallery Grid */}
-          {gallery.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {gallery.map((url, index) => (
-                <div
-                  key={`${url}-${index}`}
-                  className="relative group rounded-xl overflow-hidden border border-border bg-muted/20 flex flex-col [content-visibility:auto]"
-                >
-                  <div className="relative w-full h-28 sm:h-32">
-                    <MediaPreviewImage src={url} alt={`Gallery ${index + 1}`} className="w-full h-full object-cover" />
-                    {/* Desktop Hover Actions */}
-                    <div className="hidden sm:flex absolute inset-0 bg-black/0 group-hover:bg-black/40 group-focus-within:bg-black/40 transition-colors items-center justify-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                      <button
-                        type="button"
-                        aria-label={`Replace gallery image ${index + 1}`}
-                        onClick={() => {
-                          const input = document.createElement("input")
-                          input.type = "file"
-                          input.accept = "image/*"
-                          input.onchange = (e) => {
-                            const file = (e.target as HTMLInputElement).files?.[0]
-                            if (file) void handleReplaceGalleryItem(index, file)
-                          }
-                          input.click()
-                        }}
-                        className="p-1.5 rounded-lg bg-white/90 text-foreground hover:bg-white transition-colors"
-                        title="Replace image"
-                      >
-                        {uploadingField === `gallery-${index}` ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <Replace className="size-3.5" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete gallery image ${index + 1}`}
-                        onClick={() => setDeleteDialog({ open: true, url, field: "gallery", index })}
-                        className="p-1.5 rounded-lg bg-red-500/90 text-white hover:bg-red-600 transition-colors"
-                        title="Delete image"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-1.5 sm:p-2">
-                      <p className="text-[10px] text-white/80 truncate">{url.split("/").pop()}</p>
-                    </div>
-                  </div>
-
-                  {/* Mobile Actions Bar for Gallery Item */}
-                  <div className="flex sm:hidden items-center justify-between border-t border-border/60 bg-background/80 p-1.5 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const input = document.createElement("input")
-                        input.type = "file"
-                        input.accept = "image/*"
-                        input.onchange = (e) => {
-                          const file = (e.target as HTMLInputElement).files?.[0]
-                          if (file) void handleReplaceGalleryItem(index, file)
-                        }
-                        input.click()
-                      }}
-                      className="flex-1 py-1 rounded bg-muted text-[11px] font-medium text-foreground flex items-center justify-center gap-1"
-                    >
-                      <Replace className="size-3" />
-                      Swap
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete gallery image ${index + 1}`}
-                      onClick={() => setDeleteDialog({ open: true, url, field: "gallery", index })}
-                      className="px-2 py-1 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-medium flex items-center justify-center"
-                    >
-                      <Trash2 className="size-3" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <CardContent className="space-y-4 p-4 sm:p-6">
+          <EventMediaGallery
+            photos={photos}
+            disabled={galleryBusy}
+            uploadingPhotoId={uploadingPhotoId}
+            canUndo={reorderHistory.length > 0}
+            onMoveById={handleMoveById}
+            onUndoReorder={handleUndoReorder}
+            onReplaceById={handleReplaceById}
+            onDeleteById={handleRequestDeleteById}
+          />
 
           {/* Add Images */}
           {gallery.length >= MAX_GALLERY ? (
@@ -838,6 +816,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
             >
               <input
                 ref={galleryInputRef}
+                disabled={galleryBusy}
                 type="file"
                 accept="image/*"
                 multiple
@@ -873,7 +852,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
                   }
                 }}
               />
-              <Button type="button" variant="outline" size="sm" onClick={addGalleryImage} disabled={!newGalleryUrl.trim()} className="h-9 sm:h-auto shrink-0">
+              <Button type="button" variant="outline" size="sm" onClick={addGalleryImage} disabled={galleryBusy || !newGalleryUrl.trim()} className="h-9 sm:h-auto shrink-0">
                 Add URL
               </Button>
             </div>
@@ -919,7 +898,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
         <Button
           type="button"
           onClick={handleSave}
-          disabled={isLoading || !isDirty}
+          disabled={galleryBusy || !isDirty}
           size="sm"
           className="h-9 gap-1.5 px-5 font-semibold transition-all duration-150 active:scale-[0.97] w-full sm:w-auto"
         >
@@ -937,8 +916,8 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
         <DialogContent className="w-[calc(100%-2rem)] max-w-md mx-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100">
-                <AlertTriangle className="size-5 text-red-600" />
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-950/60">
+                <AlertTriangle className="size-5 text-red-600 dark:text-red-400" />
               </div>
               Delete Image
             </DialogTitle>
@@ -946,7 +925,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
               This will permanently remove the image from storage.
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-xs sm:text-sm text-red-700 leading-relaxed">
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs leading-relaxed text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 sm:text-sm">
             ⚠ <strong>This action cannot be undone.</strong> The image will be permanently deleted from the server.
           </div>
           <DialogFooter className="gap-2 sm:gap-2 flex-col-reverse sm:flex-row pt-2">
@@ -955,7 +934,7 @@ export function EventMediaForm({ event, onSave }: EventMediaFormProps) {
             </Button>
             <Button
               variant="destructive"
-              onClick={() => handleRemove(deleteDialog.field, deleteDialog.url, deleteDialog.index)}
+              onClick={() => handleRemove(deleteDialog.field, deleteDialog.url, deleteDialog.photoId)}
               className="w-full sm:w-auto"
             >
               <Trash2 className="mr-2 size-4" />

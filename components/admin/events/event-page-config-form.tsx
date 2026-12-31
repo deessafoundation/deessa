@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import { DeclarationDocuments } from "./declaration-documents"
+import { DeclarationVideoEditor } from "./declaration-video-editor"
 import { FileUpload } from "@/components/admin/media/file-upload"
 import { declarationBackground, SUMMIT_DECLARATION_SUMMARY, SUMMIT_SLUG } from "@/lib/types/event-declaration"
 import { cn } from "@/lib/utils"
@@ -134,7 +135,11 @@ export function EventPageConfigForm({
   const summaries = {
     stats: stats.items.length + (stats.items.length === 1 ? " statistic" : " statistics"),
     core_pillars: pillars.items.length + (pillars.items.length === 1 ? " theme" : " themes"),
-    declaration: english + " English · " + nepali + " Nepali",
+    declaration: [
+      english + " English",
+      nepali + " Nepali",
+      declaration.show_sign_language && "Sign video",
+    ].filter(Boolean).join(" · "),
     glimpses: [
       featuredVideo.enabled && "Full video",
       video.enabled && (featuredVideo.enabled ? "Short video" : "Video"),
@@ -307,13 +312,35 @@ export function EventPageConfigForm({
                 <Field label="Summary" multiline value={declaration.summary}
                   placeholder={eventSlug === SUMMIT_SLUG ? SUMMIT_DECLARATION_SUMMARY : undefined}
                   onChange={(summary) => update("declaration", { summary })} />
-                {eventSlug === SUMMIT_SLUG && (
+                <div className="space-y-4">
                   <label className="flex items-center justify-between gap-4 text-sm font-semibold">
-                    Show sign language video and homepage link
+                    <span>
+                      Show sign language video
+                      {eventSlug === SUMMIT_SLUG && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          Also controls the homepage link to this video.
+                        </span>
+                      )}
+                    </span>
                     <Switch checked={declaration.show_sign_language} disabled={busy}
                       onCheckedChange={(show_sign_language) => update("declaration", { show_sign_language })} />
                   </label>
-                )}
+                  {declaration.show_sign_language && (
+                    <DeclarationVideoEditor
+                      eventSlug={eventSlug}
+                      value={declaration.sign_language_video}
+                      disabled={busy}
+                      onChange={(patch) =>
+                        update("declaration", {
+                          sign_language_video: {
+                            ...declaration.sign_language_video,
+                            ...patch,
+                          },
+                        })
+                      }
+                    />
+                  )}
+                </div>
                 <details className="group rounded-lg border">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-sm font-semibold">
                     Banner background
@@ -367,6 +394,7 @@ export function EventPageConfigForm({
         <MediaGroup label="Highlight video" enabled={video.enabled} onChange={(enabled) => updateVideo({ enabled })}>
           <Field label="Video URL" placeholder="YouTube or MP4 link" value={video.url} onChange={(url) => updateVideo({ url })} />
           <Field label="Poster image URL" value={video.poster} onChange={(poster) => updateVideo({ poster })} />
+          <Field label="Badge label (optional)" placeholder="e.g., Highlights · 3 min" value={video.badge || ""} onChange={(badge) => updateVideo({ badge })} />
           <Field label="Card title" value={video.card_title} onChange={(card_title) => updateVideo({ card_title })} />
           <Field label="Video player title" value={video.dialog_title} onChange={(dialog_title) => updateVideo({ dialog_title })} />
           <Field label="Card description" multiline value={video.card_description} onChange={(card_description) => updateVideo({ card_description })} />
@@ -387,6 +415,12 @@ export function EventPageConfigForm({
           <Field label="Album name" value={album.title} onChange={(title) => updateAlbum({ title })} />
           <Field label="Button label" placeholder="See All Photos" value={album.button_label}
             onChange={(button_label) => updateAlbum({ button_label })} />
+        </div>
+        <div className="grid gap-4 @lg:grid-cols-2">
+          <Field label="Description when ready" multiline placeholder="Browse and download high-resolution photographs from the event."
+            value={album.description_ready} onChange={(description_ready) => updateAlbum({ description_ready })} />
+          <Field label="Description when coming soon" multiline placeholder="We’ll share the full photo album here when it’s ready."
+            value={album.description_coming_soon} onChange={(description_coming_soon) => updateAlbum({ description_coming_soon })} />
         </div>
         <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
           {config.show_gallery_section
