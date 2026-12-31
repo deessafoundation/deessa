@@ -1,4 +1,8 @@
-import { SUMMIT_FEATURED_VIDEO_DEFAULT, type EventPageConfig } from "@/lib/types/event-page-config"
+import {
+  SUMMIT_FEATURED_VIDEO_DEFAULT,
+  SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT,
+  type EventPageConfig,
+} from "@/lib/types/event-page-config"
 import { SUMMIT_DECLARATION_SUMMARY } from "@/lib/types/event-declaration"
 import { pokharaDeclaration } from "@/lib/data/accessibility-summit"
 import {
@@ -45,6 +49,7 @@ export function buildSummit2026Preset(current: EventPageConfig): EventPageConfig
     },
     declaration: {
       enabled: true,
+      show_sign_language: true,
       badge_text: `Official Outcome Document · ${pokharaDeclaration.issuedDate} · Pokhara`,
       title: pokharaDeclaration.title,
       nepali_title: pokharaDeclaration.nepaliTitle,
@@ -63,6 +68,24 @@ export function buildSummit2026Preset(current: EventPageConfig): EventPageConfig
       agenda_subtitle:
         "These summaries cover all ten commitments in the Pokhara Declaration. The full text is available in the Nepali PDF above.",
       action_agenda: pokharaDeclaration.actionAgenda.map((item) => ({ ...item })),
+      sign_language_video: {
+        ...SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT,
+        stream_url:
+          current.declaration.sign_language_video.stream_url?.trim() ||
+          SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT.stream_url,
+        poster_url:
+          current.declaration.sign_language_video.poster_url?.trim() ||
+          SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT.poster_url,
+        captions_url:
+          current.declaration.sign_language_video.captions_url?.trim() ||
+          SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT.captions_url,
+        fallback_url:
+          current.declaration.sign_language_video.fallback_url?.trim() ||
+          SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT.fallback_url,
+        chapters: current.declaration.sign_language_video.chapters.length
+          ? current.declaration.sign_language_video.chapters.map((c) => ({ ...c }))
+          : SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT.chapters.map((c) => ({ ...c })),
+      },
     },
     glimpses: {
       enabled: true,

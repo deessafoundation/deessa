@@ -65,19 +65,27 @@ import {
   createPartner,
   updatePartner,
   createContextPartner,
+  bulkCreateContextPartners,
   updateContextPartner,
   deleteContextPartner,
   reorderPartners,
 } from "@/lib/actions/context-partners"
-import type { PartnerCategory, Partner, ContextPartnerDetailed } from "@/lib/types/partners"
-import { DEFAULT_EVENT_CATEGORIES, parsePartnerMetadata } from "@/lib/types/partners"
+import type { PartnerCategory, Partner, ContextPartnerDetailed, ContextType } from "@/lib/types/partners"
+import { DEFAULT_EVENT_CATEGORIES, DEFAULT_HOMEPAGE_CATEGORIES, parsePartnerMetadata } from "@/lib/types/partners"
 
 interface PartnersEditorProps {
-  eventId: string
+  /** Event ID when contextType is 'event'. Optional/null for global 'homepage' context. */
+  eventId?: string | null
+  /** Context type: defaults to 'event' for backward compatibility. */
+  contextType?: ContextType
+  /** Explicit context ID override (null for 'homepage'). Falls back to eventId. */
+  contextId?: string | null
   categories: PartnerCategory[]
   availablePartners: Partner[]
   linkedPartners: ContextPartnerDetailed[]
   onUpdate?: () => void
+  /** Optional extra action buttons rendered in the header toolbar (e.g. Bulk Import from Event). */
+  extraHeaderActions?: React.ReactNode
 }
 
 export type LogoFitOption =
@@ -112,11 +120,20 @@ interface PartnerModalState {
 
 export function PartnersEditor({
   eventId,
+  contextType = "event",
+  contextId: contextIdProp,
   categories: initialCategories,
   availablePartners,
   linkedPartners: initialLinkedPartners,
   onUpdate,
+  extraHeaderActions,
 }: PartnersEditorProps) {
+  const isGlobal = contextType === "homepage"
+  const contextId = isGlobal ? null : (contextIdProp ?? eventId ?? null)
+  const scopeLabel = isGlobal ? "homepage" : "event"
+  const publicPageLabel = isGlobal ? "homepage" : "public event page"
+  const defaultCategories = isGlobal ? DEFAULT_HOMEPAGE_CATEGORIES : DEFAULT_EVENT_CATEGORIES
+
   // Navigation & View Mode
   const [view, setView] = useState<"manage" | "categories">(
     initialCategories.length === 0 ? "categories" : "manage"
@@ -125,6 +142,15 @@ export function PartnersEditor({
   // Local synced state
   const [categories, setCategories] = useState<PartnerCategory[]>(initialCategories)
   const [linkedPartners, setLinkedPartners] = useState<ContextPartnerDetailed[]>(initialLinkedPartners)
+
+  // Existing-partner picker state (Global -> Event or Event -> Global)
+  const [isPickerOpen, setIsPickerOpen] = useState(false)
+  const [pickerSearch, setPickerSearch] = useState("")
+  const [pickerCategoryKey, setPickerCategoryKey] = useState<string>(
+    initialCategories[0]?.category_key || ""
+  )
+  const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([])
+  const [isLinkingExisting, setIsLinkingExisting] = useState(false)
 
   // Keep state in sync with prop updates from parent refetches
   useEffect(() => {
@@ -176,12 +202,13 @@ export function PartnersEditor({
     name: string
   } | null>(null)
 
-  // Diagnostics: Run orphaned records cleanup on mount
+  // Diagnostics: Run orphaned records cleanup on mount (event context only)
   useEffect(() => {
+    if (contextType !== "event" || !contextId) return
     const checkAndCleanOrphaned = async () => {
       try {
         const { cleanupOrphanedPartners } = await import("@/lib/actions/cleanup-orphaned-partners")
-        const result = await cleanupOrphanedPartners(eventId)
+        const result = await cleanupOrphanedPartners(contextId)
         if (result.success && result.orphanedCount > 0) {
           notifications.showInfo({
             description: `Cleaned up ${result.orphanedCount} orphaned partner record(s)`,
@@ -193,7 +220,7 @@ export function PartnersEditor({
       }
     }
     checkAndCleanOrphaned()
-  }, [eventId, onUpdate])
+  }, [contextType, contextId, onUpdate])
 
   // Summary statistics
   const stats = useMemo(() => {
@@ -419,7 +446,7 @@ export function PartnersEditor({
     if (partnerModal.mode === "add") {
       setActionLoading("save-partner")
       try {
-        // 1. Create partner in master table scoped to this event
+        // 1. Create partner in master table (global when in homepage context, event-scoped when in event context)
         const partnerResult = await createPartner({
           name: trimmedName,
           website: trimmedWebsite || undefined,
@@ -427,19 +454,19 @@ export function PartnersEditor({
           description: descriptionJson,
           type: "partner",
           is_published: true,
-          created_context_type: "event",
-          created_context_id: eventId,
+          created_context_type: isGlobal ? null : contextType,
+          created_context_id: isGlobal ? null : contextId,
         })
 
         if (!partnerResult.success || !partnerResult.data) {
           throw new Error(partnerResult.error || "Failed to create partner")
         }
 
-        // 2. Link partner to this event in the selected category
+        // 2. Link partner to this context in the selected category
         const categoryPartners = linkedPartners.filter((p) => p.category_key === partnerModal.category_key)
         const linkResult = await createContextPartner({
-          context_type: "event",
-          context_id: eventId,
+          context_type: contextType,
+          context_id: contextId,
           partner_id: partnerResult.data.id,
           category_key: partnerModal.category_key,
           display_order: categoryPartners.length,
@@ -447,15 +474,15 @@ export function PartnersEditor({
         })
 
         if (!linkResult.success || !linkResult.data) {
-          throw new Error(linkResult.error || "Failed to link partner to event")
+          throw new Error(linkResult.error || `Failed to link partner to ${scopeLabel}`)
         }
 
         // 3. Optimistic local state update
         const matchingCategory = categories.find((c) => c.category_key === partnerModal.category_key)
         const newLinkedItem: ContextPartnerDetailed = {
           id: linkResult.data.id,
-          context_type: "event",
-          context_id: eventId,
+          context_type: contextType,
+          context_id: contextId,
           partner_id: partnerResult.data.id,
           category_key: partnerModal.category_key,
           partner_display_order: categoryPartners.length,
@@ -572,8 +599,8 @@ export function PartnersEditor({
 
         notifications.showSuccess({
           description: nextVisible
-            ? `"${partner.partner_name}" is now visible on the public event page`
-            : `"${partner.partner_name}" is now hidden from the public event page`,
+            ? `"${partner.partner_name}" is now visible on the ${publicPageLabel}`
+            : `"${partner.partner_name}" is now hidden from the ${publicPageLabel}`,
         })
         onUpdate?.()
       } catch (err) {
@@ -584,7 +611,7 @@ export function PartnersEditor({
         setActionLoading(null)
       }
     },
-    [onUpdate]
+    [onUpdate, publicPageLabel]
   )
 
   // Move Partner with Instant Optimistic UI Reordering
@@ -619,8 +646,8 @@ export function PartnersEditor({
         }))
 
         const result = await reorderPartners({
-          context_type: "event",
-          context_id: eventId,
+          context_type: contextType,
+          context_id: contextId,
           category_key: categoryKey,
           partner_orders: partnerOrders,
         })
@@ -635,7 +662,7 @@ export function PartnersEditor({
         notifications.showError({ description: "Failed to save partner order" })
       }
     },
-    [linkedPartners, eventId, onUpdate]
+    [linkedPartners, contextType, contextId, onUpdate]
   )
 
   // Sort one or more categories A–Z by partner name and save immediately
@@ -662,7 +689,7 @@ export function PartnersEditor({
       try {
         const results = await Promise.all(
           payloads.map((payload) =>
-            reorderPartners({ context_type: "event", context_id: eventId, ...payload })
+            reorderPartners({ context_type: contextType, context_id: contextId, ...payload })
           )
         )
         if (results.some((r) => !r.success)) throw new Error("Failed to save alphabetical order")
@@ -677,7 +704,7 @@ export function PartnersEditor({
         setActionLoading(null)
       }
     },
-    [linkedPartners, eventId, onUpdate]
+    [linkedPartners, contextType, contextId, onUpdate]
   )
 
   // Remove Partner from Event with spinner & confirmation toast
@@ -695,7 +722,7 @@ export function PartnersEditor({
       }
       setLinkedPartners((prev) => prev.filter((p) => p.id !== partnerId))
       setDeleteTarget(null)
-      notifications.showSuccess({ description: `Partner "${partnerName}" removed from this event` })
+      notifications.showSuccess({ description: `Partner "${partnerName}" removed from this ${scopeLabel}` })
       onUpdate?.()
     } catch (err) {
       notifications.showError({
@@ -704,32 +731,34 @@ export function PartnersEditor({
     } finally {
       setActionLoading(null)
     }
-  }, [deleteTarget, onUpdate])
+  }, [deleteTarget, onUpdate, scopeLabel])
 
   // Category Actions
   const handleCopyDefaults = useCallback(async () => {
     setActionLoading("copy-defaults")
     try {
-      for (const cat of DEFAULT_EVENT_CATEGORIES) {
+      for (const cat of defaultCategories) {
         const exists = categories.some((c) => c.category_key === cat.category_key)
         if (!exists) {
           await createPartnerCategory({
-            context_type: "event",
-            context_id: eventId,
+            context_type: contextType,
+            context_id: contextId,
             category_key: cat.category_key,
             category_label: cat.category_label,
             display_order: cat.display_order,
           })
         }
       }
-      notifications.showSuccess({ description: "Standard event categories initialized" })
+      notifications.showSuccess({
+        description: isGlobal ? "Standard global categories initialized" : "Standard event categories initialized",
+      })
       onUpdate?.()
     } catch (error) {
       notifications.showError({ description: "Failed to create default categories" })
     } finally {
       setActionLoading(null)
     }
-  }, [categories, eventId, onUpdate])
+  }, [categories, contextType, contextId, defaultCategories, isGlobal, onUpdate])
 
   const handleCreateCategory = useCallback(async () => {
     const key = categoryForm.key.trim().toLowerCase().replace(/\s+/g, "_")
@@ -747,8 +776,8 @@ export function PartnersEditor({
 
     setActionLoading("create-category")
     const result = await createPartnerCategory({
-      context_type: "event",
-      context_id: eventId,
+      context_type: contextType,
+      context_id: contextId,
       category_key: key,
       category_label: label,
       display_order: categories.length,
@@ -763,7 +792,7 @@ export function PartnersEditor({
     } else {
       notifications.showError({ description: result.error || "Failed to create category" })
     }
-  }, [categoryForm, categories, eventId, onUpdate])
+  }, [categoryForm, categories, contextType, contextId, onUpdate])
 
   const handleUpdateCategory = useCallback(
     async (id: string) => {
@@ -818,8 +847,8 @@ export function PartnersEditor({
       setCategories(reordered)
 
       await reorderCategories({
-        context_type: "event",
-        context_id: eventId,
+        context_type: contextType,
+        context_id: contextId,
         category_orders: reordered.map((cat) => ({
           category_key: cat.category_key,
           display_order: cat.display_order,
@@ -827,8 +856,91 @@ export function PartnersEditor({
       })
       onUpdate?.()
     },
-    [categories, eventId, onUpdate]
+    [categories, contextType, contextId, onUpdate]
   )
+
+  // Available partners not already linked in this context (for bidirectional picker)
+  const linkedPartnerIds = useMemo(
+    () => new Set(linkedPartners.map((p) => p.partner_id)),
+    [linkedPartners]
+  )
+  const selectableExistingPartners = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase()
+    return availablePartners
+      .filter((p) => !linkedPartnerIds.has(p.id))
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.website || "").toLowerCase().includes(q))
+  }, [availablePartners, linkedPartnerIds, pickerSearch])
+
+  const handleOpenPicker = () => {
+    setPickerCategoryKey(categories[0]?.category_key || "")
+    setPickerSearch("")
+    setPickerSelectedIds([])
+    setIsPickerOpen(true)
+  }
+
+  const handleLinkExistingPartners = async () => {
+    if (!pickerCategoryKey || pickerSelectedIds.length === 0) return
+    setIsLinkingExisting(true)
+    try {
+      const existingCount = linkedPartners.filter((p) => p.category_key === pickerCategoryKey).length
+      const res = await bulkCreateContextPartners({
+        context_type: contextType,
+        context_id: contextId,
+        partners: pickerSelectedIds.map((partner_id, idx) => ({
+          partner_id,
+          category_key: pickerCategoryKey,
+          display_order: existingCount + idx,
+          is_visible: true,
+        })),
+      })
+
+      if (!res.success) {
+        throw new Error(res.error || "Failed to link selected partners")
+      }
+
+      const matchingCategory = categories.find((c) => c.category_key === pickerCategoryKey)
+      const addedItems: ContextPartnerDetailed[] = pickerSelectedIds
+        .map((id, idx) => {
+          const p = availablePartners.find((ap) => ap.id === id)
+          if (!p) return null
+          return {
+            id: `temp-${id}`,
+            context_type: contextType,
+            context_id: contextId,
+            partner_id: p.id,
+            category_key: pickerCategoryKey,
+            partner_display_order: existingCount + idx,
+            is_visible: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            partner_name: p.name,
+            partner_logo: p.logo,
+            partner_logo_storage_path: p.logo_storage_path,
+            partner_logo_uploaded_at: p.logo_uploaded_at,
+            partner_website: p.website,
+            partner_description: p.description,
+            partner_type: p.type,
+            category_label: matchingCategory?.category_label || pickerCategoryKey,
+            category_display_order: matchingCategory?.display_order || 0,
+          } as ContextPartnerDetailed
+        })
+        .filter((x): x is ContextPartnerDetailed => x !== null)
+
+      setLinkedPartners((prev) => [...prev, ...addedItems])
+      setIsPickerOpen(false)
+      setPickerSelectedIds([])
+      notifications.showSuccess({
+        description: `Linked ${addedItems.length} existing partner${addedItems.length === 1 ? "" : "s"} to ${scopeLabel}.`,
+      })
+      onUpdate?.()
+    } catch (err) {
+      notifications.showError({
+        description: err instanceof Error ? err.message : "Failed to link partners",
+      })
+    } finally {
+      setIsLinkingExisting(false)
+    }
+  }
 
   return (
     <>
@@ -842,10 +954,12 @@ export function PartnersEditor({
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Users className="h-5 w-5" />
                   </div>
-                  Event Partners & Collaborators
+                  {isGlobal ? "Global Partners Showcase" : "Event Partners & Collaborators"}
                 </CardTitle>
                 <CardDescription className="text-sm text-muted-foreground">
-                  Manage all organizing partners, collaborators, sponsors, and supporters for this event.
+                  {isGlobal
+                    ? "Manage the categories, ordering, and visibility of foundation-wide partners shown on the homepage."
+                    : "Manage all organizing partners, collaborators, sponsors, and supporters for this event."}
                 </CardDescription>
               </div>
 
@@ -890,6 +1004,21 @@ export function PartnersEditor({
                       <ArrowUpDown className="mr-1.5 h-4 w-4" />
                     )}
                     Sort All A–Z
+                  </Button>
+                )}
+
+                {extraHeaderActions}
+
+                {categories.length > 0 && selectableExistingPartners.length >= 0 && availablePartners.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleOpenPicker}
+                    className="h-9 shadow-xs font-medium"
+                  >
+                    <Link2 className="mr-1.5 h-4 w-4" />
+                    {isGlobal ? "Add Existing" : "Add from Global"}
                   </Button>
                 )}
 
@@ -2112,12 +2241,18 @@ export function PartnersEditor({
         <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md mx-auto">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-base font-semibold">
-              {deleteTarget?.type === "category" ? "Delete Category?" : "Remove Partner from Event?"}
+              {deleteTarget?.type === "category"
+                ? "Delete Category?"
+                : isGlobal
+                ? "Remove Partner from Global Showcase?"
+                : "Remove Partner from Event?"}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-muted-foreground">
               {deleteTarget?.type === "category"
-                ? `Are you sure you want to delete the category "${deleteTarget?.name}"? All partners assigned to this category will also be unlinked from the event.`
-                : `Are you sure you want to remove "${deleteTarget?.name}" from this event? The partner will no longer appear on the summit page.`}
+                ? `Are you sure you want to delete the category "${deleteTarget?.name}"? All partners assigned to this category will also be unlinked from this ${scopeLabel}.`
+                : isGlobal
+                ? `Are you sure you want to remove "${deleteTarget?.name}" from the Global Showcase? It will stay in the partner directory and on any events it's linked to.`
+                : `Are you sure you want to remove "${deleteTarget?.name}" from this event? The partner will no longer appear on the event page.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-col-reverse sm:flex-row justify-end items-stretch sm:items-center gap-2 pt-3">
@@ -2144,6 +2279,137 @@ export function PartnersEditor({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* ============================================================ */}
+      {/* Add Existing Partner Picker Dialog (Bidirectional Sharing) */}
+      {/* ============================================================ */}
+      <Dialog open={isPickerOpen} onOpenChange={(open) => !isLinkingExisting && setIsPickerOpen(open)}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-lg mx-auto max-h-[85dvh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold flex items-center gap-2">
+              <Link2 className="h-4 w-4 text-primary" />
+              {isGlobal ? "Add Existing Partners to Global Showcase" : "Add Existing Partners from Global Directory"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Select one or more existing partners to link into this {scopeLabel} without duplicating their record.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 flex-1 min-h-0 flex flex-col">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Target Category</Label>
+                <Select value={pickerCategoryKey} onValueChange={setPickerCategoryKey}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Choose category..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.category_key} className="text-xs">
+                        {cat.category_label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Search</Label>
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                  <Input
+                    value={pickerSearch}
+                    onChange={(e) => setPickerSearch(e.target.value)}
+                    placeholder="Filter by name..."
+                    className="h-9 pl-8 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>{selectableExistingPartners.length} available to link</span>
+              <span className="font-semibold text-foreground">{pickerSelectedIds.length} selected</span>
+            </div>
+
+            <div className="flex-1 min-h-[180px] max-h-[300px] overflow-y-auto rounded-lg border border-border/70 divide-y divide-border/50">
+              {selectableExistingPartners.length === 0 ? (
+                <div className="p-6 text-center text-xs text-muted-foreground">
+                  No matching unlinked partners available.
+                </div>
+              ) : (
+                selectableExistingPartners.map((partner) => {
+                  const checked = pickerSelectedIds.includes(partner.id)
+                  return (
+                    <label
+                      key={partner.id}
+                      className="flex items-center gap-3 px-3 py-2.5 text-xs hover:bg-muted/40 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setPickerSelectedIds((prev) =>
+                            checked ? prev.filter((id) => id !== partner.id) : [...prev, partner.id]
+                          )
+                        }
+                        className="h-4 w-4 rounded border-border accent-primary shrink-0"
+                      />
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background overflow-hidden">
+                        {partner.logo ? (
+                          <img src={partner.logo} alt="" className="h-full w-full object-contain p-0.5" />
+                        ) : (
+                          <Building2 className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-foreground truncate">{partner.name}</p>
+                        {partner.website && (
+                          <p className="text-[11px] text-muted-foreground truncate">{partner.website}</p>
+                        )}
+                      </div>
+                      <Badge variant="outline" className="text-[10px] shrink-0">
+                        {partner.created_context_type === "event" ? "Event" : "Global"}
+                      </Badge>
+                    </label>
+                  )
+                })
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsPickerOpen(false)}
+              disabled={isLinkingExisting}
+              className="h-9 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleLinkExistingPartners}
+              disabled={isLinkingExisting || pickerSelectedIds.length === 0 || !pickerCategoryKey}
+              className="h-9 text-xs font-medium"
+            >
+              {isLinkingExisting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <span>Linking...</span>
+                </>
+              ) : (
+                <span>
+                  Link {pickerSelectedIds.length > 0 ? `${pickerSelectedIds.length} ` : ""}Partner
+                  {pickerSelectedIds.length === 1 ? "" : "s"}
+                </span>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

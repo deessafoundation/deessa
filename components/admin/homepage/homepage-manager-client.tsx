@@ -492,6 +492,14 @@ export default function HomepageManagerClient({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2 self-end sm:self-center">
+            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs font-medium">
+              <Link href="/admin/partners">
+                <Users className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Partners Display</span>
+                <span className="md:hidden">Partners</span>
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </Link>
+            </Button>
             {hasChanges && (
               <Button
                 variant="ghost"
@@ -698,7 +706,23 @@ export default function HomepageManagerClient({
             />
           </TabsContent>
 
-          <TabsContent value="marquee" className="mt-0 focus-visible:outline-none">
+          <TabsContent value="marquee" className="mt-0 space-y-4 focus-visible:outline-none">
+            <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-foreground">
+                  Homepage partners are managed in the Partners Hub
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Switch between Hidden, Global Partners (3-row marquee), or Event Partners, and manage all partner logos in one place.
+                </p>
+              </div>
+              <Button asChild size="sm" className="h-9 shrink-0 gap-1.5 text-xs font-semibold">
+                <Link href="/admin/partners">
+                  <span>Open Partners Manager</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
             <MarqueeManager
               marquee={settings.marquee}
               onChange={(marquee) => updateSettings("marquee", marquee)}
@@ -828,11 +852,11 @@ function HomepageSectionsHub({ onSelectTab }: HomepageSectionsHubProps) {
     },
     {
       num: "02",
-      title: "Institutional Partners Strip",
+      title: "Partners & Collaborators Section",
       location: "Below Hero",
-      status: "Managed in Partners DB",
+      status: "Managed in Partners Hub",
       statusColor: "blue" as const,
-      description: "Auto-scrolling logo strip of partner organizations, inclusive schools, and community health allies.",
+      description: "Mutually exclusive display switch: show Global Partners (3-row marquee), a selected Event's partners, or hide the section.",
       actionLabel: "Open Partners Manager",
       href: "/admin/partners",
       icon: Users,

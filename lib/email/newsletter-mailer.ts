@@ -1,236 +1,120 @@
-/**
- * Newsletter Email Dispatcher & Batch Mailer
- *
- * Implements:
- * 1. Safe throttled batch sending with chunking (15 recipients/chunk, 500ms delay)
- *    to prevent Gmail SMTP rate-limit suspensions.
- * 2. Dynamic merge-tag interpolation ({{name}}, {{unsubscribe_url}}).
- * 3. Pre-flight test email dispatch for admin verification.
- * 4. Automatic welcome email for new community subscribers.
- */
-
-"use server"
+import "server-only"
 
 import nodemailer from "nodemailer"
-import { getAppBaseUrl } from "@/lib/utils"
-import {
-  buildNewsletterEmailHtml,
-  buildWelcomeEmailHtml,
-} from "./templates/newsletter"
+import { createServiceRoleClient } from "@/lib/supabase/service"
+import { getNewsletterConfig } from "@/lib/newsletter/config"
+import { escapeHtml } from "@/lib/utils/html"
+import { buildNewsletterEmailHtml, buildWelcomeEmailHtml } from "./templates/newsletter"
 
-const BATCH_SIZE = 15
-const BATCH_DELAY_MS = 600
-
-function createGmailTransporter() {
-  const user = process.env.GOOGLE_EMAIL
-  const pass = process.env.GOOGLE_APP_PASSWORD
-
-  if (!user || !pass) {
-    throw new Error("GOOGLE_EMAIL or GOOGLE_APP_PASSWORD not configured in environment")
-  }
-
+function createTransporter() {
+  getNewsletterConfig()
   return nodemailer.createTransport({
     service: "gmail",
-    auth: { user, pass },
+    auth: { user: process.env.GOOGLE_EMAIL, pass: process.env.GOOGLE_APP_PASSWORD },
+    connectionTimeout: 10000,
+    socketTimeout: 20000,
   })
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-export interface RecipientInfo {
-  email: string
-  name?: string | null
-  unsubscribe_token: string
-}
-
+export interface RecipientInfo { email: string; name?: string | null; unsubscribe_token: string }
 export interface DispatchCampaignParams {
-  campaignId: string
-  subject: string
-  previewText?: string | null
-  contentHtml: string
-  recipients: RecipientInfo[]
+  campaignId: string; subject: string; previewText?: string | null; contentHtml: string; recipients: RecipientInfo[]
 }
+export interface DispatchCampaignResult { total: number; sent: number; failed: number; errors: string[]; successfulEmails: string[]; recordingFailures: number }
 
-export interface DispatchCampaignResult {
-  total: number
-  sent: number
-  failed: number
-  errors: string[]
-}
-
-/**
- * Replace merge tags in content for a specific recipient
- */
-function interpolateContent(content: string, recipient: RecipientInfo, unsubscribeUrl: string): string {
-  const displayName = recipient.name && recipient.name.trim() ? recipient.name.trim() : "Friend"
-  return content
-    .replace(/\{\{\s*name\s*\}\}/gi, displayName)
-    .replace(/\{\{\s*unsubscribe_url\s*\}\}/gi, unsubscribeUrl)
+function interpolate(content: string, recipient: RecipientInfo, unsubscribeUrl: string) {
+  return content.replace(/\{\{\s*name\s*\}\}/gi, () => escapeHtml(recipient.name?.trim() || "Friend"))
+    .replace(/\{\{\s*unsubscribe_url\s*\}\}/gi, () => escapeHtml(unsubscribeUrl))
     .replace(/\{\{\s*current_year\s*\}\}/gi, String(new Date().getFullYear()))
 }
 
-/**
- * Dispatch an individual test email to the administrator
- */
-export async function sendTestNewsletterEmail({
-  toEmail,
-  subject,
-  previewText,
-  contentHtml,
-}: {
-  toEmail: string
-  subject: string
-  previewText?: string | null
-  contentHtml: string
-}): Promise<{ success: boolean; error?: string }> {
-  try {
-    const transporter = createGmailTransporter()
-    const siteUrl = getAppBaseUrl()
-    const testUnsubscribeUrl = `${siteUrl}/unsubscribe?token=test-preview-only`
-
-    const sampleRecipient: RecipientInfo = {
-      email: toEmail,
-      name: "Admin Reviewer",
-      unsubscribe_token: "test-preview-only",
-    }
-
-    const processedHtml = interpolateContent(contentHtml, sampleRecipient, testUnsubscribeUrl)
-
-    const finalHtml = buildNewsletterEmailHtml({
-      subscriberName: sampleRecipient.name,
-      subject: `[TEST] ${subject}`,
-      previewText,
-      contentHtml: processedHtml,
-      unsubscribeUrl: testUnsubscribeUrl,
-      isTest: true,
-    })
-
-    await transporter.sendMail({
-      from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`,
-      to: toEmail,
-      subject: `[TEST] ${subject}`,
-      html: finalHtml,
-    })
-
-    return { success: true }
-  } catch (err) {
-    console.error("[sendTestNewsletterEmail Error]:", err)
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Failed to send test email",
-    }
-  }
-}
-
-/**
- * Dispatch welcome email to a new subscriber
- */
-export async function sendWelcomeNewsletterEmail({
-  email,
-  name,
-  unsubscribeToken,
-}: {
-  email: string
-  name?: string | null
-  unsubscribeToken: string
-}): Promise<{ success: boolean; error?: string }> {
-  try {
-    const transporter = createGmailTransporter()
-    const siteUrl = getAppBaseUrl()
-    const unsubscribeUrl = `${siteUrl}/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`
-
-    const html = buildWelcomeEmailHtml({
-      name,
-      unsubscribeUrl,
-    })
-
-    await transporter.sendMail({
-      from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`,
-      to: email,
-      subject: "Welcome to the deessa Foundation Community!",
-      html,
-    })
-
-    return { success: true }
-  } catch (err) {
-    console.error("[sendWelcomeNewsletterEmail Error (non-fatal)]:", err)
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Failed to send welcome email",
-    }
-  }
-}
-
-/**
- * Safely broadcast a campaign to all recipients using chunked batch throttling
- */
-export async function sendNewsletterCampaignBatch({
-  campaignId,
-  subject,
-  previewText,
-  contentHtml,
-  recipients,
-}: DispatchCampaignParams): Promise<DispatchCampaignResult> {
-  const transporter = createGmailTransporter()
-  const siteUrl = getAppBaseUrl()
-
-  let sent = 0
-  let failed = 0
-  const errors: string[] = []
-
-  // Chunk recipients
-  for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
-    const chunk = recipients.slice(i, i + BATCH_SIZE)
-
-    const promises = chunk.map(async (recipient) => {
-      try {
-        const unsubscribeUrl = `${siteUrl}/unsubscribe?token=${encodeURIComponent(recipient.unsubscribe_token)}`
-        const personalizedBody = interpolateContent(contentHtml, recipient, unsubscribeUrl)
-
-        const html = buildNewsletterEmailHtml({
-          subscriberName: recipient.name,
-          subject,
-          previewText,
-          contentHtml: personalizedBody,
-          unsubscribeUrl,
-          campaignId,
-          isTest: false,
-        })
-
-        await transporter.sendMail({
-          from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`,
-          to: recipient.email,
-          subject,
-          html,
-          headers: {
-            "List-Unsubscribe": `<${unsubscribeUrl}>`,
-            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-          },
-        })
-
-        sent += 1
-      } catch (err) {
-        failed += 1
-        const errMsg = err instanceof Error ? err.message : "Unknown dispatch error"
-        errors.push(`${recipient.email}: ${errMsg}`)
-        console.error(`[Campaign Dispatch Error - ${recipient.email}]:`, err)
-      }
-    })
-
-    await Promise.all(promises)
-
-    // Jittered pause between chunks to respect SMTP rate limits
-    if (i + BATCH_SIZE < recipients.length) {
-      await sleep(BATCH_DELAY_MS)
-    }
-  }
-
+function unsubscribeHeaders(siteUrl: string, token: string) {
   return {
-    total: recipients.length,
-    sent,
-    failed,
-    errors,
+    "List-Unsubscribe": `<${siteUrl}/api/newsletter/unsubscribe?token=${encodeURIComponent(token)}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    "List-ID": `deessa Foundation newsletter <newsletter.${new URL(siteUrl).hostname}>`,
   }
+}
+
+export async function sendNewsletterConfirmationEmail({ email, token }: { email: string; token: string }) {
+  try {
+    const { siteUrl, postalAddress } = getNewsletterConfig()
+    const url = `${siteUrl}/newsletter-confirm?token=${encodeURIComponent(token)}`
+    await createTransporter().sendMail({
+      from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`, to: email,
+      subject: "Confirm your deessa Foundation newsletter request",
+      text: `Someone requested newsletter emails for this address. Confirm only if you requested them: ${url}\nThis link expires in 24 hours. If you did not request this, ignore this email; you will not be subscribed.\ndeessa Foundation\n${postalAddress}`,
+      html: `<p>Someone requested newsletter emails for this address.</p><p><a href="${escapeHtml(url)}">Review and confirm your subscription</a></p><p>This link expires in 24 hours. If you did not request this, ignore this email; you will not be subscribed.</p><p>deessa Foundation<br>${escapeHtml(postalAddress)}</p>`,
+    })
+    return { success: true }
+  } catch { return { success: false, error: "Unable to send confirmation email." } }
+}
+
+export async function sendTestNewsletterEmail({ toEmail, subject, previewText, contentHtml }: {
+  toEmail: string; subject: string; previewText?: string | null; contentHtml: string
+}) {
+  try {
+    const { siteUrl, postalAddress } = getNewsletterConfig()
+    const unsubscribeUrl = `${siteUrl}/unsubscribe?token=test-preview-only`
+    await createTransporter().sendMail({
+      from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`, to: toEmail, subject: `[TEST] ${subject}`,
+      html: buildNewsletterEmailHtml({ subject: `[TEST] ${subject}`, previewText,
+        contentHtml: interpolate(contentHtml, { email: toEmail, name: "Admin Reviewer", unsubscribe_token: "" }, unsubscribeUrl),
+        unsubscribeUrl, postalAddress, isTest: true }),
+    })
+    return { success: true }
+  } catch { return { success: false, error: "Unable to send test email. Check newsletter configuration." } }
+}
+
+export async function sendWelcomeNewsletterEmail({ email, name, unsubscribeToken }: {
+  email: string; name?: string | null; unsubscribeToken: string
+}) {
+  try {
+    const { siteUrl, postalAddress } = getNewsletterConfig()
+    const { data, error } = await createServiceRoleClient().from("newsletter_subscriptions")
+      .select("id").eq("email", email).eq("unsubscribe_token", unsubscribeToken)
+      .eq("status", "active").eq("is_active", true).not("confirmed_at", "is", null).maybeSingle()
+    if (error || !data) return { success: false, error: "A confirmed, active subscription is required." }
+    await createTransporter().sendMail({
+      from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`, to: email,
+      subject: "Welcome to the deessa Foundation newsletter",
+      html: buildWelcomeEmailHtml({ name, unsubscribeUrl: `${siteUrl}/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`, postalAddress }),
+      headers: unsubscribeHeaders(siteUrl, unsubscribeToken),
+    })
+    return { success: true }
+  } catch { return { success: false, error: "Unable to send welcome email." } }
+}
+
+export async function sendNewsletterCampaignBatch({ campaignId, subject, previewText, contentHtml, recipients }: DispatchCampaignParams): Promise<DispatchCampaignResult> {
+  const { siteUrl, postalAddress } = getNewsletterConfig()
+  const transporter = createTransporter()
+  const db = createServiceRoleClient()
+  const result: DispatchCampaignResult = { total: recipients.length, sent: 0, failed: 0, errors: [], successfulEmails: [], recordingFailures: 0 }
+  for (const recipient of recipients) {
+    try {
+      // Recheck suppression immediately before each send; never rely only on a captured audience.
+      const { data, error } = await db.from("newsletter_subscriptions").select("id")
+        .eq("email", recipient.email).eq("unsubscribe_token", recipient.unsubscribe_token)
+        .eq("status", "active").eq("is_active", true).not("confirmed_at", "is", null).maybeSingle()
+      if (error || !data) throw new Error("Recipient unavailable or suppressed")
+      const unsubscribeUrl = `${siteUrl}/unsubscribe?token=${encodeURIComponent(recipient.unsubscribe_token)}`
+      const info = await transporter.sendMail({
+        from: `"deessa Foundation" <${process.env.GOOGLE_EMAIL}>`, to: recipient.email, subject,
+        html: buildNewsletterEmailHtml({ subscriberName: recipient.name, subject, previewText,
+          contentHtml: interpolate(contentHtml, recipient, unsubscribeUrl), unsubscribeUrl, campaignId, postalAddress }),
+        headers: unsubscribeHeaders(siteUrl, recipient.unsubscribe_token),
+      })
+      if (!info.accepted?.length) throw new Error("SMTP did not accept recipient")
+      result.sent += 1
+      result.successfulEmails.push(recipient.email)
+      try {
+        const { error: recordError } = await db.rpc("record_newsletter_acceptance", { p_subscriber_id: data.id })
+        if (recordError) result.recordingFailures += 1
+      } catch { result.recordingFailures += 1 }
+    } catch {
+      result.failed += 1
+      result.errors.push("A recipient was suppressed or could not be sent an email.")
+    }
+  }
+  return result
 }

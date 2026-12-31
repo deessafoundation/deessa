@@ -4,8 +4,10 @@ import { useState, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Heart, Mail, MapPin, Phone, Target, GraduationCap, HeartHandshake, Shield, Users, Award, Calendar, Download, CheckCircle, Briefcase, Camera, Archive, UserPlus, Handshake, Accessibility, ArrowRight, MessageSquare } from "lucide-react"
+import newsletterStyles from "@/components/newsletter/newsletter-controls.module.css"
 import { NewsletterForm } from "@/components/newsletter/newsletter-form"
 import { Facebook, Twitter, Instagram, Youtube } from "@/components/shared/icons/social-icons"
+import { cn } from "@/lib/utils"
 
 const footerLinks = {
   about: [
@@ -105,7 +107,7 @@ function SolidPeopleGroup({ className }: { className?: string }) {
 /* Two-tone green/blue shield with a white check. */
 function ShieldCheckTwoTone({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={className} data-shield="true" aria-hidden="true">
       <defs>
         <clipPath id="footer-shield-clip">
           <path d="M12 1.8 3.6 4.9v6.3c0 5.2 3.5 9.2 8.4 10.9 4.9-1.7 8.4-5.7 8.4-10.9V4.9Z" />
@@ -122,13 +124,14 @@ function ShieldCheckTwoTone({ className }: { className?: string }) {
         strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
+        data-shield-check="true"
       />
     </svg>
   )
 }
 
 const newsletterBenefits = [
-  { icon: SolidEnvelope, label: "Monthly impact reports" },
+  { icon: SolidEnvelope, label: "Updates on our work" },
   { icon: SolidCalendar, label: "Upcoming events & programs" },
   { icon: SolidPeopleGroup, label: "Stories from the field" },
 ]
@@ -151,7 +154,7 @@ const legalLinks = [
   { label: "Sitemap", href: "/sitemap" },
 ]
 
-export function Footer() {
+export function Footer({ signupOpen = false }: { signupOpen?: boolean }) {
   const [clickCount, setClickCount] = useState(0)
   const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -197,24 +200,23 @@ export function Footer() {
   return (
     <footer className="font-comic bg-footer-blue text-white">
       {/* ================= NEWSLETTER STRIP ================= */}
-      <section aria-labelledby="footer-newsletter-heading" className="bg-newsletter-bg">
-        <div className="mx-auto grid max-w-[1500px] gap-7 px-8 py-7 sm:px-12 lg:grid-cols-3 lg:gap-0 lg:px-[8%]">
+      <section aria-labelledby="footer-newsletter-heading" className={newsletterStyles.strip}>
+        <div className="mx-auto grid max-w-[1400px] gap-6 px-6 py-7 sm:px-10 lg:grid-cols-[0.95fr_1.45fr_0.95fr] lg:items-center lg:gap-0 lg:py-8">
           {/* Column 1 — Stay Connected */}
-          <div className="lg:pr-7">
-            <h2 id="footer-newsletter-heading" className="font-comic text-center text-[1.6rem] font-bold leading-none text-newsletter-heading lg:text-left">
+          <div className="lg:pr-8">
+            <h2
+              id="footer-newsletter-heading"
+              className="font-comic text-center text-[1.6rem] font-bold leading-tight text-newsletter-subscribe lg:text-left"
+            >
               Stay Connected
             </h2>
-            <p className="font-comic mt-2 max-w-[19rem] text-[13px] leading-relaxed text-newsletter-body sm:text-[0.7rem] sm:leading-snug">
-              Get the latest updates on our impact, upcoming events, and new ways to make a difference in rural Nepal.
-            </p>
-
-            <ul className="mt-3 space-y-2">
+            <ul className="mx-auto mt-3 w-fit space-y-2 lg:mx-0">
               {newsletterBenefits.map((benefit) => {
                 const BenefitIcon = benefit.icon
                 return (
-                  <li key={benefit.label} className="flex items-center gap-3">
-                    <BenefitIcon className="size-[1.15rem] shrink-0 text-newsletter-heading" />
-                    <span className="font-comic text-[13px] text-newsletter-label sm:text-[0.72rem]">{benefit.label}</span>
+                  <li key={benefit.label} className="flex items-center gap-2.5">
+                    <BenefitIcon className="size-[1.1rem] shrink-0 text-newsletter-subscribe" />
+                    <span className="font-comic text-sm text-newsletter-label">{benefit.label}</span>
                   </li>
                 )
               })}
@@ -222,37 +224,34 @@ export function Footer() {
           </div>
 
           {/* Column 2 — Subscribe */}
-          <div className="lg:border-l lg:border-newsletter-rule lg:px-7">
-            <h3 className="font-comic text-center text-[0.95rem] font-bold text-newsletter-navy lg:text-left">
-              Join 2,400+ supporters
+          <div className="border-t border-newsletter-rule pt-6 lg:border-l lg:border-t-0 lg:px-8 lg:pt-0">
+            <h3 className="font-comic mb-2.5 text-center text-xs font-bold uppercase tracking-widest text-newsletter-navy lg:text-left">
+              Newsletter
             </h3>
-
-            <div className="mt-2.5">
-              <NewsletterForm variant="footer" />
-            </div>
-
-            <p className="font-comic mt-2 text-xs text-newsletter-body sm:text-[0.62rem]">
-              No spam. Unsubscribe anytime.
-            </p>
+            <NewsletterForm variant="footer" signupOpen={signupOpen} />
           </div>
 
           {/* Column 3 — Transparency */}
-          <div className="lg:border-l lg:border-newsletter-rule lg:pl-7">
-            <div className="flex flex-col items-center gap-3 lg:flex-row lg:items-start">
-              <ShieldCheckTwoTone className="size-7 shrink-0" />
-              <div className="w-full">
-                <h3 className="font-comic text-center text-[0.8rem] font-bold text-newsletter-navy lg:text-left">100% Transparent</h3>
-                <p className="font-comic mt-1 w-full text-[13px] leading-relaxed text-newsletter-body sm:text-[0.7rem] sm:leading-snug">
-                  We believe in complete financial transparency. Every rupee you donate or track through our reports goes directly toward empowering rural communities in Nepal.
-                </p>
-                <Link
-                  href="/impact"
-                  className="font-comic mt-2 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-newsletter-heading transition-colors duration-200 hover:text-newsletter-subscribe focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-newsletter-heading focus-visible:ring-offset-2 sm:min-h-0 sm:text-[0.7rem]"
-                >
-                  Explore our financials
-                  <ArrowRight className="size-3" strokeWidth={2.75} aria-hidden="true" />
-                </Link>
-              </div>
+          <div className="border-t border-newsletter-rule pt-6 text-center lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0 lg:text-left">
+            <div className="inline-flex items-center gap-2 lg:flex">
+              <ShieldCheckTwoTone className="size-6 shrink-0" />
+              <h3 className="font-comic text-xs font-bold uppercase tracking-widest text-newsletter-navy">
+                Transparency
+              </h3>
+            </div>
+            <p className="font-comic mx-auto mt-2 max-w-xs text-sm leading-6 text-newsletter-label lg:mx-0">
+              Annual reports, stories, and verified community impact.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2 lg:justify-start">
+              <span
+                className={cn(
+                  newsletterStyles.impactLink,
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold"
+                )}
+              >
+                <CheckCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>SWC Affiliated · Since 2022</span>
+              </span>
             </div>
           </div>
         </div>

@@ -28,6 +28,7 @@ import type {
   HomepageHeroCarouselSettings,
   HomepageTestimonialsSettings,
   HomepageTimelineSettings,
+  HomepagePartnersConfig,
 } from "@/lib/types/homepage-settings"
 import {
   HOMEPAGE_SETTINGS_KEYS,
@@ -40,6 +41,7 @@ import {
   DEFAULT_HERO_CAROUSEL,
   DEFAULT_TESTIMONIALS,
   DEFAULT_TIMELINE,
+  DEFAULT_HOMEPAGE_PARTNERS_CONFIG,
   NAS_2026_CLOSING_VIDEO_URL,
   POKHARA_DECLARATION_CTA,
   POKHARA_DECLARATION_URL,
@@ -568,6 +570,31 @@ export async function getHomepageTimeline(): Promise<HomepageTimelineSettings> {
     HOMEPAGE_SETTINGS_KEYS.TIMELINE,
     DEFAULT_TIMELINE
   )
+}
+
+// ============================================================================
+// HOMEPAGE PARTNERS DISPLAY CONFIG (MUTUALLY EXCLUSIVE)
+// ============================================================================
+
+/**
+ * Get the mutually exclusive homepage partners display configuration.
+ * Controls whether the homepage renders Global partners, a selected Event's
+ * partners, or hides the partners section entirely.
+ */
+export async function getHomepagePartnersConfig(): Promise<HomepagePartnersConfig> {
+  const raw = await getHomepageSetting<HomepagePartnersConfig>(
+    HOMEPAGE_SETTINGS_KEYS.PARTNERS_CONFIG,
+    DEFAULT_HOMEPAGE_PARTNERS_CONFIG
+  )
+
+  const mode = raw.mode === "hidden" || raw.mode === "global" || raw.mode === "event"
+    ? raw.mode
+    : DEFAULT_HOMEPAGE_PARTNERS_CONFIG.mode
+
+  return {
+    mode,
+    eventId: mode === "event" ? (raw.eventId || DEFAULT_HOMEPAGE_PARTNERS_CONFIG.eventId) : raw.eventId || null,
+  }
 }
 
 // ============================================================================

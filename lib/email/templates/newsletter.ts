@@ -5,7 +5,7 @@
  * Design guidelines:
  * - Email-client safe inline CSS table layout (Outlook, Apple Mail, Gmail, Yahoo compatible)
  * - Brand palette: Deesha Warm White, Ocean Blue (#0B5F8A / #3FABDE), Charcoal (#1e293b)
- * - CAN-SPAM / GDPR mandatory footer with physical contact and 1-click unsubscribe
+ * - Sender footer with configured postal address and unsubscribe link
  * - Dynamic merge tags support ({{name}}, {{unsubscribe_url}})
  */
 
@@ -19,6 +19,7 @@ export interface NewsletterEmailTemplateProps {
   contentHtml: string
   unsubscribeUrl: string
   campaignId?: string
+  postalAddress?: string
   isTest?: boolean
 }
 
@@ -28,8 +29,8 @@ export function buildNewsletterEmailHtml({
   previewText,
   contentHtml,
   unsubscribeUrl,
-  campaignId,
   isTest = false,
+  postalAddress,
 }: NewsletterEmailTemplateProps): string {
   const siteUrl = getAppBaseUrl()
   const currentYear = new Date().getFullYear()
@@ -37,10 +38,7 @@ export function buildNewsletterEmailHtml({
     ? `Dear ${escapeHtml(subscriberName.trim())},`
     : "Dear Supporter & Community Friend,"
 
-  // Archive web link if campaignId provided
-  const webVersionUrl = campaignId
-    ? `${siteUrl}/newsletter-archive/${encodeURIComponent(campaignId)}`
-    : `${siteUrl}/newsletter-archive`
+  const webVersionUrl = `${siteUrl}/newsletter-archive`
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -152,7 +150,7 @@ export function buildNewsletterEmailHtml({
             </td>
           </tr>
 
-          <!-- Compliance & Legal Footer (CAN-SPAM / GDPR) -->
+          <!-- Sender and subscription information -->
           <tr>
             <td style="background-color: #f1f5f9; padding: 24px 32px; border-top: 1px solid #e2e8f0; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
               
@@ -161,7 +159,7 @@ export function buildNewsletterEmailHtml({
               </p>
               
               <p style="margin: 0 0 12px 0; font-size: 12px; color: #94a3b8;">
-                deessa Foundation · Kathmandu, Nepal · Registered Non-Profit Organization
+                deessa Foundation · ${postalAddress ? escapeHtml(postalAddress) : "Postal address must be configured before sending"}
               </p>
 
               <table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
@@ -171,7 +169,7 @@ export function buildNewsletterEmailHtml({
                   </td>
                   <td style="color: #cbd5e1;">·</td>
                   <td style="padding: 0 8px; font-size: 12px;">
-                    <a href="${webVersionUrl}" target="_blank" style="color: #0B5F8A; text-decoration: underline;">View in Browser</a>
+                    <a href="${webVersionUrl}" target="_blank" style="color: #0B5F8A; text-decoration: underline;">Newsletter Archive</a>
                   </td>
                   <td style="color: #cbd5e1;">·</td>
                   <td style="padding: 0 8px; font-size: 12px;">
@@ -197,9 +195,11 @@ export function buildNewsletterEmailHtml({
 export function buildWelcomeEmailHtml({
   name,
   unsubscribeUrl,
+  postalAddress,
 }: {
   name?: string | null
   unsubscribeUrl: string
+  postalAddress?: string
 }): string {
   const siteUrl = getAppBaseUrl()
 
@@ -210,7 +210,7 @@ export function buildWelcomeEmailHtml({
     <ul>
       <li>Inspiring firsthand stories from families and changemakers.</li>
       <li>Invitations to upcoming training sessions, inclusive workshops, and conferences.</li>
-      <li>Milestones and transparent impact reports from our ground-level initiatives.</li>
+      <li>Updates about our activities.</li>
       <li>Practical educational resources and neurodiversity advocacy insights.</li>
     </ul>
 
@@ -231,5 +231,6 @@ export function buildWelcomeEmailHtml({
     previewText: "Thank you for joining our mission to empower autistic children and families in Nepal.",
     contentHtml: welcomeBody,
     unsubscribeUrl,
+    postalAddress,
   })
 }

@@ -411,6 +411,8 @@ export async function updateEvent(
       newData: updateData,
     });
 
+    revalidatePath("/events");
+    if (input.gallery !== undefined && data.slug) revalidatePath(`/events/${data.slug}`);
     return { success: true, data: data as EventModuleEvent };
   } catch (err) {
     console.error("Error updating event:", err);

@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { getCurrentAdmin } from "./admin-auth"
+import { hasPermission } from "@/lib/types/admin"
 import type {
   Partner,
   PartnerCategory,
@@ -23,22 +25,12 @@ import { logAdminActivity } from "@/lib/audit/audit-logger"
 // Auth Guard
 // =============================================
 async function requireAdmin() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  const admin = await getCurrentAdmin()
+  if (!admin || !hasPermission(admin.role, "partners")) {
     throw new Error("Unauthorized")
   }
 
-  // Verify admin status
-  const { data: admin } = await supabase.from("admin_users").select("id, role").eq("user_id", user.id).single()
-
-  if (!admin) {
-    throw new Error("Unauthorized: Not an admin user")
-  }
-
+  const supabase = await createClient()
   return { supabase, admin }
 }
 
@@ -279,6 +271,7 @@ export async function createPartnerCategory(
     })
 
     revalidatePath("/admin/partners")
+    revalidatePath("/")
 
     return { success: true, data: data as PartnerCategory, message: "Category created successfully" }
   } catch (err) {
@@ -323,6 +316,7 @@ export async function updatePartnerCategory(
     })
 
     revalidatePath("/admin/partners")
+    revalidatePath("/")
 
     return { success: true, data: data as PartnerCategory, message: "Category updated successfully" }
   } catch (err) {
@@ -342,12 +336,24 @@ export async function deletePartnerCategory(categoryId: string): Promise<ActionR
     const { data: category } = await supabase.from("partner_categories").select("*").eq("id", categoryId).single()
 
     if (category) {
-      // Delete all context_partners in this category
-      await supabase
+      // Delete all context_partners in this category for this specific context only
+      let deleteLinksQuery = supabase
         .from("context_partners")
         .delete()
         .eq("context_type", category.context_type)
         .eq("category_key", category.category_key)
+
+      if (category.context_id) {
+        deleteLinksQuery = deleteLinksQuery.eq("context_id", category.context_id)
+      } else {
+        deleteLinksQuery = deleteLinksQuery.is("context_id", null)
+      }
+
+      const { error: linksError } = await deleteLinksQuery
+      if (linksError) {
+        console.error("Failed to delete partner links for category:", linksError)
+        return { success: false, error: "Failed to remove partner links in this category" }
+      }
     }
 
     // Delete the category
@@ -368,6 +374,7 @@ export async function deletePartnerCategory(categoryId: string): Promise<ActionR
     })
 
     revalidatePath("/admin/partners")
+    revalidatePath("/")
 
     return { success: true, message: "Category deleted successfully" }
   } catch (err) {
@@ -383,29 +390,21 @@ export async function reorderCategories(input: ReorderCategoriesInput): Promise<
   try {
     const { supabase } = await requireAdmin()
 
-    // Update each category's display_order
+    // Update each category's display_order scoped strictly to this context
     for (const { category_key, display_order } of input.category_orders) {
-      const { error } = await supabase
+      let query = supabase
         .from("partner_categories")
         .update({ display_order })
         .eq("context_type", input.context_type)
         .eq("category_key", category_key)
 
       if (input.context_id) {
-        await supabase
-          .from("partner_categories")
-          .update({ display_order })
-          .eq("context_type", input.context_type)
-          .eq("context_id", input.context_id)
-          .eq("category_key", category_key)
+        query = query.eq("context_id", input.context_id)
       } else {
-        await supabase
-          .from("partner_categories")
-          .update({ display_order })
-          .eq("context_type", input.context_type)
-          .is("context_id", null)
-          .eq("category_key", category_key)
+        query = query.is("context_id", null)
       }
+
+      const { error } = await query
 
       if (error) {
         console.error("Failed to reorder category:", error)
@@ -423,6 +422,7 @@ export async function reorderCategories(input: ReorderCategoriesInput): Promise<
     })
 
     revalidatePath("/admin/partners")
+    revalidatePath("/")
 
     return { success: true, message: "Categories reordered successfully" }
   } catch (err) {

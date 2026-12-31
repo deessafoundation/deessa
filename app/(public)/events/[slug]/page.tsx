@@ -1124,7 +1124,9 @@ export default async function EventDetailPage({
                 )}
               </div>
             </div>
-            {summit && declaration.show_sign_language && <DeclarationVideo />}
+            {declaration.show_sign_language && declaration.sign_language_video.stream_url.trim() && (
+              <DeclarationVideo config={declaration.sign_language_video} />
+            )}
             <DeclarationFormatsPanel eventTitle={displayTitle} declaration={declaration} summit={summit} />
           </div>
         </section>
@@ -1240,6 +1242,11 @@ export default async function EventDetailPage({
                       </div>
                     </VideoDialog>
                     <div className="flex-1 p-5 sm:p-6">
+                      {pageConfig.glimpses.video.badge && (
+                        <span className={cn(styles.featuredBadge, "mb-2.5 inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-bold tracking-wide")}>
+                          {pageConfig.glimpses.video.badge}
+                        </span>
+                      )}
                       <h3 className={cn(styles.title, "text-xl font-bold")}>{pageConfig.glimpses.video.card_title}</h3>
                       {pageConfig.glimpses.video.card_description && (
                         <p className={cn(styles.muted, "mt-1.5 text-sm leading-relaxed sm:text-base")}>
@@ -1298,9 +1305,12 @@ export default async function EventDetailPage({
                         <Camera className="size-5" aria-hidden="true" />
                       </span>
                       <div>
-                        <p className="text-base font-bold text-slate-900">Want to see more from this event?</p>
+                        <p className="text-base font-bold text-slate-900">
+                          {pageConfig.glimpses.photos_card.title || "Want to see more from this event?"}
+                        </p>
                         <p className="text-sm text-slate-600">
-                          Explore the complete high-resolution photo album.
+                          {pageConfig.glimpses.photos_card.description_ready ||
+                            "Explore the complete high-resolution photo album."}
                         </p>
                       </div>
                     </div>
@@ -1326,9 +1336,12 @@ export default async function EventDetailPage({
                     <Camera className="size-6" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-base font-bold text-slate-900">{pageConfig.glimpses.photos_card.title || "Event Photo Album"}</p>
+                    <p className="text-base font-bold text-slate-900">
+                      {pageConfig.glimpses.photos_card.title || "Event Photo Album"}
+                    </p>
                     <p className="text-sm text-slate-600">
-                      Browse and download high-resolution photographs from this event.
+                      {pageConfig.glimpses.photos_card.description_ready ||
+                        "Browse and download high-resolution photographs from this event."}
                     </p>
                   </div>
                 </div>

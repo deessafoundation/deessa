@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { memo, useCallback, useState, useEffect, useRef } from "react"
+import dynamic from "next/dynamic"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -42,20 +43,282 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { EventDetailsForm } from "./event-details-form"
-import { EventMediaForm } from "./event-media-form"
-import { EventLocationForm } from "./event-location-form"
-import { AgendaEditor } from "./agenda-editor"
-import { PricingEditor } from "./pricing-editor"
-import { EventFormBuilder } from "./event-form-builder"
-import { EmailTemplateEditor } from "./email-template-editor"
-import { PartnersEditor } from "./partners-editor"
-import { EventPageConfigForm } from "./event-page-config-form"
+import {
+  EventPageConfigProvider,
+  useOptionalEventPageConfig,
+} from "./event-page-config-context"
 import {
   PricingVisibilityControls,
   RegistrationFormSourceControls,
   SectionVisibilitySwitch,
 } from "./event-config-inline-controls"
+
+const TabLoadingFallback = () => (
+  <div className="space-y-4 animate-pulse">
+    <div className="h-24 w-full rounded-xl bg-muted/70" />
+    <div className="h-48 w-full rounded-xl bg-muted/50" />
+  </div>
+)
+
+const loadEventDetailsForm = () => import("./event-details-form")
+const loadEventMediaForm = () => import("./event-media-form")
+const loadEventLocationForm = () => import("./event-location-form")
+const loadAgendaEditor = () => import("./agenda-editor")
+const loadPricingEditor = () => import("./pricing-editor")
+const loadEventFormBuilder = () => import("./event-form-builder")
+const loadEmailTemplateEditor = () => import("./email-template-editor")
+const loadPartnersEditor = () => import("./partners-editor")
+const loadEventPageConfigForm = () => import("./event-page-config-form")
+
+const tabPrefetchers: Record<string, () => Promise<unknown>> = {
+  details: loadEventDetailsForm,
+  media: loadEventMediaForm,
+  location: loadEventLocationForm,
+  agenda: loadAgendaEditor,
+  pricing: loadPricingEditor,
+  "form-builder": loadEventFormBuilder,
+  "email-templates": loadEmailTemplateEditor,
+  partners: loadPartnersEditor,
+  "page-config": loadEventPageConfigForm,
+}
+
+const EventDetailsForm = dynamic(
+  () => loadEventDetailsForm().then((m) => m.EventDetailsForm),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const EventMediaForm = dynamic(
+  () => loadEventMediaForm().then((m) => m.EventMediaForm),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const EventLocationForm = dynamic(
+  () => loadEventLocationForm().then((m) => m.EventLocationForm),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const AgendaEditor = dynamic(
+  () => loadAgendaEditor().then((m) => m.AgendaEditor),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const PricingEditor = dynamic(
+  () => loadPricingEditor().then((m) => m.PricingEditor),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const EventFormBuilder = dynamic(
+  () => loadEventFormBuilder().then((m) => m.EventFormBuilder),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const EmailTemplateEditor = dynamic(
+  () => loadEmailTemplateEditor().then((m) => m.EmailTemplateEditor),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const PartnersEditor = dynamic(
+  () => loadPartnersEditor().then((m) => m.PartnersEditor),
+  { ssr: false, loading: TabLoadingFallback }
+)
+const EventPageConfigForm = dynamic(
+  () => loadEventPageConfigForm().then((m) => m.EventPageConfigForm),
+  { ssr: false, loading: TabLoadingFallback }
+)
+
+const EventStatsStrip = memo(function EventStatsStrip({
+  eventId,
+  stats,
+}: {
+  eventId: string
+  stats: SettingsData["stats"]
+}) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+      <Link href={`/admin/events/${eventId}`} className="block group">
+        <Card className="h-full border-border shadow-xs hover:border-primary/50 transition-all cursor-pointer">
+          <CardContent className="p-3 sm:p-4">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg shrink-0 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                <Users className="h-4 w-4 sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.total}</p>
+                <p className="text-[11px] sm:text-xs text-muted-foreground truncate group-hover:text-primary transition-colors">
+                  Registrations &rarr;
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </Link>
+
+      <Card className="border-border shadow-xs">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+              <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.confirmed}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Confirmed</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border shadow-xs">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-lg shrink-0">
+              <Clock className="h-4 w-4 sm:h-5 sm:w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.pending}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Pending</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border shadow-xs">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-lg shrink-0">
+              <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm sm:text-base font-bold text-foreground truncate">
+                {stats.formVersion > 0 ? `v${stats.formVersion}` : "None"}
+              </p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                Form ({stats.formStatus})
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border shadow-xs">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 bg-orange-500/10 text-orange-600 dark:text-orange-400 rounded-lg shrink-0">
+              <CreditCard className="h-4 w-4 sm:h-5 sm:w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.ticketTypes}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                {stats.isFree ? "Free Event" : "Ticket Types"}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border shadow-xs">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+              <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              {!stats.isFree && (
+                <span className="block text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider leading-none mb-0.5">
+                  NPR
+                </span>
+              )}
+              <p
+                className="text-lg sm:text-2xl font-bold text-foreground truncate leading-tight"
+                title={stats.isFree ? "Free" : `NPR ${stats.revenue.toLocaleString()}`}
+              >
+                {stats.isFree ? "Free" : stats.revenue.toLocaleString()}
+              </p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Revenue</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+})
+
+const EventSettingsTabBar = memo(function EventSettingsTabBar({
+  activeTab,
+  activeTabButton,
+  onTabChange,
+  onPrefetchTab,
+}: {
+  activeTab: string
+  activeTabButton: React.RefObject<HTMLButtonElement | null>
+  onTabChange: (tabId: string) => void
+  onPrefetchTab: (tabId: string) => void
+}) {
+  return (
+    <Card className="border-border py-0 shadow-xs">
+      <CardContent className="p-2 sm:p-4">
+        <div className="relative">
+          <div className="flex gap-1.5 rounded-xl bg-muted p-1 overflow-x-auto scrollbar-none snap-x touch-pan-x">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                ref={activeTab === tab.id ? activeTabButton : undefined}
+                aria-current={activeTab === tab.id ? "page" : undefined}
+                onMouseEnter={() => onPrefetchTab(tab.id)}
+                onFocus={() => onPrefetchTab(tab.id)}
+                onClick={() => onTabChange(tab.id)}
+                className={cn(
+                  "flex shrink-0 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-all whitespace-nowrap snap-start",
+                  activeTab === tab.id
+                    ? "bg-primary text-primary-foreground shadow-md font-semibold"
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                )}
+              >
+                <tab.icon className="h-4 w-4 shrink-0" />
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {/* Subtle mobile right-edge fade indicator */}
+          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-card via-card/50 to-transparent sm:hidden rounded-r-xl" />
+        </div>
+      </CardContent>
+    </Card>
+  )
+})
+
+function PageConfigTabContent({
+  eventId,
+  eventSlug,
+  onPendingChange,
+}: {
+  eventId: string
+  eventSlug: string
+  onPendingChange: (pending: boolean) => void
+}) {
+  const shared = useOptionalEventPageConfig()
+  if (!shared) return null
+
+  if (shared.failed) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+        Couldn’t load page settings.
+        <Button variant="outline" size="sm" onClick={shared.retry}>Try again</Button>
+      </div>
+    )
+  }
+
+  if (shared.loading || !shared.config) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-24 w-full rounded-lg bg-muted" />
+        <div className="h-48 w-full rounded-lg bg-muted" />
+      </div>
+    )
+  }
+
+  return (
+    <EventPageConfigForm
+      eventId={eventId}
+      eventSlug={eventSlug}
+      initialConfig={shared.config}
+      onPendingChange={onPendingChange}
+      onSaved={shared.setConfigData}
+    />
+  )
+}
 import {
   setEventStatus,
   deleteEvent,
@@ -120,14 +383,20 @@ const VALID_TABS = tabs.map((t) => t.id)
 
 interface EventSettingsClientProps {
   eventId: string
+  initialData?: SettingsData
+  initialPageConfig?: EventPageConfig
 }
 
-export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
+export function EventSettingsClient({
+  eventId,
+  initialData,
+  initialPageConfig,
+}: EventSettingsClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const tabParam = searchParams.get("tab")
-  const [data, setData] = useState<SettingsData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<SettingsData | null>(initialData ?? null)
+  const [loading, setLoading] = useState(!initialData)
   const [activeTab, setActiveTab] = useState(
     tabParam && VALID_TABS.includes(tabParam) ? tabParam : "details"
   )
@@ -164,7 +433,14 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
     return () => observer.disconnect()
   }, [activeTab, loading])
 
-  const handleTabChange = (newTab: string) => {
+  const handlePrefetchTab = useCallback((tabId: string) => {
+    const loader = tabPrefetchers[tabId]
+    if (loader) {
+      void loader()
+    }
+  }, [])
+
+  const handleTabChange = useCallback((newTab: string) => {
     if (newTab === activeTab) return
     if (activeTab === "page-config" && pagePending &&
         !window.confirm("Leave Page & highlights and discard unsaved changes?")) return
@@ -178,7 +454,7 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
       }
       window.history.replaceState(null, "", url.toString())
     }
-  }
+  }, [activeTab, pagePending])
   const [isLoading, setIsLoading] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false)
@@ -187,6 +463,7 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
   const [pricingItems, setPricingItems] = useState<EventTicketType[]>([])
   const [emailTemplates, setEmailTemplates] = useState<EventEmailTemplate[]>([])
   const [emailTemplatesVersion, setEmailTemplatesVersion] = useState(0)
+  const emailTemplatesFetchedVersion = useRef(-1)
   const [formSchema, setFormSchema] = useState<FormSchema | null>(null)
   const [, setFormSchemaVersion] = useState(0)
   const [fetchedTabs, setFetchedTabs] = useState<Set<string>>(new Set())
@@ -204,9 +481,13 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
     availablePartners: Partner[]
     linkedPartners: ContextPartnerDetailed[]
   } | null>(null)
-  const [pageConfig, setPageConfig] = useState<EventPageConfig | null>(null)
 
   useEffect(() => {
+    if (initialData) {
+      setData(initialData)
+      setLoading(false)
+      return
+    }
     async function fetchData() {
       try {
         const res = await fetch(`/api/admin/events/${eventId}/settings`)
@@ -223,12 +504,12 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
       }
     }
     fetchData()
-  }, [eventId])
+  }, [eventId, initialData])
 
-  // Fetch form schema on mount ONCE
+  // Lazy-fetch form schema ONLY when the Registration Form tab is opened
   useEffect(() => {
-    if (!data || formSchemaLoaded) return
-    
+    if (!data || activeTab !== "form-builder" || formSchemaLoaded) return
+
     fetch(`/api/admin/events/${eventId}/form-schema`)
       .then((r) => r.json())
       .then((json) => {
@@ -285,7 +566,7 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         // On error, still set loaded to true with default schema
         setFormSchemaLoaded(true)
       })
-  }, [eventId, data, formSchemaLoaded])
+  }, [eventId, data, activeTab, formSchemaLoaded])
 
   useEffect(() => {
     if (!data) return
@@ -307,11 +588,20 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         })
         .catch(() => {})
     }
-    if (activeTab === "email-templates") {
+    if (
+      activeTab === "email-templates" &&
+      emailTemplatesFetchedVersion.current !== emailTemplatesVersion
+    ) {
+      emailTemplatesFetchedVersion.current = emailTemplatesVersion
       fetch(`/api/admin/events/${eventId}/email-templates`)
         .then((r) => r.json())
-        .then((json) => setEmailTemplates(json.templates || []))
-        .catch(() => {})
+        .then((json) => {
+          setEmailTemplates(json.templates || [])
+          setFetchedTabs((prev) => new Set(prev).add("email-templates"))
+        })
+        .catch(() => {
+          emailTemplatesFetchedVersion.current = -1
+        })
     }
     if (activeTab === "promote" && !fetchedTabs.has("promote")) {
       fetch(`/api/admin/events/${eventId}/register-button`)
@@ -326,16 +616,13 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         })
     }
     if (activeTab === "partners" && !fetchedTabs.has("partners")) {
-      Promise.all([
-        fetch(`/api/admin/events/${eventId}/partners/categories`).then((r) => r.json()),
-        fetch(`/api/admin/events/${eventId}/partners/available`).then((r) => r.json()),
-        fetch(`/api/admin/events/${eventId}/partners/linked`).then((r) => r.json()),
-      ])
-        .then(([categoriesRes, availableRes, linkedRes]) => {
+      fetch(`/api/admin/events/${eventId}/partners`)
+        .then((r) => r.json())
+        .then((res) => {
           setPartnersData({
-            categories: categoriesRes.categories || [],
-            availablePartners: availableRes.partners || [],
-            linkedPartners: linkedRes.partners || [],
+            categories: res.categories || [],
+            availablePartners: res.availablePartners || [],
+            linkedPartners: res.linkedPartners || [],
           })
           setFetchedTabs((prev) => new Set(prev).add("partners"))
         })
@@ -352,28 +639,12 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
     }
   }, [activeTab, data, eventId, emailTemplatesVersion, fetchedTabs])
 
-  // Other settings tabs can update the same page config. Refresh it on entry.
-  const [pageLoadFailed, setPageLoadFailed] = useState(false)
+  // Reset unsaved guard when leaving Page & highlights (config stays cached in EventPageConfigProvider)
   useEffect(() => {
     if (activeTab !== "page-config") {
-      setPageConfig(null)
-      setPageLoadFailed(false)
       setPagePending(false)
-      return
     }
-    if (pageLoadFailed) return
-    const controller = new AbortController()
-    fetch(`/api/admin/events/${eventId}/page-config`, { signal: controller.signal })
-      .then((response) => response.json())
-      .then((result) => {
-        if (!result.config) throw new Error("Page settings unavailable")
-        if (!controller.signal.aborted) setPageConfig(result.config)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPageLoadFailed(true)
-      })
-    return () => controller.abort()
-  }, [activeTab, eventId, pageLoadFailed])
+  }, [activeTab])
 
   async function handleStatusChange(newStatus: EventStatus) {
     if (!data) return
@@ -544,6 +815,7 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
   const { event, stats } = data
 
   return (
+    <EventPageConfigProvider eventId={eventId} initialConfig={initialPageConfig}>
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -682,140 +954,15 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-        <Link href={`/admin/events/${eventId}`} className="block group">
-          <Card className="h-full border-border shadow-xs hover:border-primary/50 transition-all cursor-pointer">
-            <CardContent className="p-3 sm:p-4">
-              <div className="flex items-center gap-2.5 sm:gap-3">
-                <div className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg shrink-0 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                  <Users className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.total}</p>
-                  <p className="text-[11px] sm:text-xs text-muted-foreground truncate group-hover:text-primary transition-colors">
-                    Registrations &rarr;
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Card className="border-border shadow-xs">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
-                <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.confirmed}</p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Confirmed</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border shadow-xs">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-lg shrink-0">
-                <Clock className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.pending}</p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Pending</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border shadow-xs">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="p-2 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-lg shrink-0">
-                <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm sm:text-base font-bold text-foreground truncate">
-                  {stats.formVersion > 0 ? `v${stats.formVersion}` : "None"}
-                </p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
-                  Form ({stats.formStatus})
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border shadow-xs">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="p-2 bg-orange-500/10 text-orange-600 dark:text-orange-400 rounded-lg shrink-0">
-                <CreditCard className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-lg sm:text-2xl font-bold text-foreground">{stats.ticketTypes}</p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
-                  {stats.isFree ? "Free Event" : "Ticket Types"}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border shadow-xs">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
-                <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                {!stats.isFree && (
-                  <span className="block text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider leading-none mb-0.5">
-                    NPR
-                  </span>
-                )}
-                <p
-                  className="text-lg sm:text-2xl font-bold text-foreground truncate leading-tight"
-                  title={stats.isFree ? "Free" : `NPR ${stats.revenue.toLocaleString()}`}
-                >
-                  {stats.isFree ? "Free" : stats.revenue.toLocaleString()}
-                </p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Revenue</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <EventStatsStrip eventId={eventId} stats={stats} />
 
       {/* Subtabs Bar */}
-      <Card className="border-border py-0 shadow-xs">
-        <CardContent className="p-2 sm:p-4">
-          <div className="relative">
-            <div className="flex gap-1.5 rounded-xl bg-muted p-1 overflow-x-auto scrollbar-none snap-x touch-pan-x">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  ref={activeTab === tab.id ? activeTabButton : undefined}
-                  aria-current={activeTab === tab.id ? "page" : undefined}
-                  onClick={() => handleTabChange(tab.id)}
-                  className={cn(
-                    "flex shrink-0 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-all whitespace-nowrap snap-start",
-                    activeTab === tab.id
-                      ? "bg-primary text-primary-foreground shadow-md font-semibold"
-                      : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                  )}
-                >
-                  <tab.icon className="h-4 w-4 shrink-0" />
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-            {/* Subtle mobile right-edge fade indicator */}
-            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-card via-card/50 to-transparent sm:hidden rounded-r-xl" />
-          </div>
-        </CardContent>
-      </Card>
+      <EventSettingsTabBar
+        activeTab={activeTab}
+        activeTabButton={activeTabButton}
+        onTabChange={handleTabChange}
+        onPrefetchTab={handlePrefetchTab}
+      />
 
       {/* Tab Content */}
       <div>
@@ -927,7 +1074,8 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
             </div>
           )
         )}
-        <div className={activeTab === "form-builder" ? "" : "hidden"}>
+        {activeTab === "form-builder" && (
+          <div>
           <RegistrationFormSourceControls eventId={eventId} />
           {formSchemaLoaded && formSchema ? (
             <EventFormBuilder
@@ -980,7 +1128,8 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
               </div>
             </div>
           )}
-        </div>
+          </div>
+        )}
         {activeTab === "email-templates" && (
           <EmailTemplateEditor
             eventId={eventId}
@@ -1022,27 +1171,11 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
           </div>
         )}
         {activeTab === "page-config" && (
-          <div>
-            {pageLoadFailed ? (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-                Couldn’t load page settings.
-                <Button variant="outline" size="sm" onClick={() => setPageLoadFailed(false)}>Try again</Button>
-              </div>
-            ) : !pageConfig ? (
-              <div className="space-y-4 animate-pulse">
-                <div className="h-24 w-full rounded-lg bg-muted" />
-                <div className="h-48 w-full rounded-lg bg-muted" />
-              </div>
-            ) : (
-              <EventPageConfigForm
-                eventId={eventId}
-                eventSlug={event.slug}
-                initialConfig={pageConfig}
-                onPendingChange={setPagePending}
-                onSaved={(updated) => setPageConfig(updated)}
-              />
-            )}
-          </div>
+          <PageConfigTabContent
+            eventId={eventId}
+            eventSlug={event.slug}
+            onPendingChange={setPagePending}
+          />
         )}
         {activeTab === "promote" && (
           <Card>
@@ -1244,5 +1377,6 @@ export function EventSettingsClient({ eventId }: EventSettingsClientProps) {
         </DialogContent>
       </Dialog>
     </div>
+    </EventPageConfigProvider>
   )
 }

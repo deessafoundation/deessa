@@ -44,6 +44,12 @@ interface CircularTestimonialsProps {
   imageHeight?: string
   /** Automatically start the active video once the section enters the viewport. */
   videoAutoplay?: boolean
+  /**
+   * Start every testimonial video muted. Viewers can still unmute with the
+   * native controls, and their choice carries over to the next slide.
+   * Defaults to true so autoplay never surprises anyone with sound.
+   */
+  muted?: boolean
 }
 
 function calculateGap(width: number) {
@@ -65,6 +71,7 @@ export const CircularTestimonials = ({
   showContent = true,
   imageHeight = "24rem",
   videoAutoplay = true,
+  muted = true,
 }: CircularTestimonialsProps) => {
   // While the screen reader (TTS) is reading, the testimonial video must stay
   // silent so it never talks over the spoken text. Read the shared TTS status;
@@ -94,6 +101,14 @@ export const CircularTestimonials = ({
   const [containerWidth, setContainerWidth] = useState(1200)
   const [isReady, setIsReady] = useState(false)
   const [isInViewport, setIsInViewport] = useState(false)
+  // Videos start muted so autoplay never plays sound unasked; the native
+  // controls on the active video toggle it, and the choice follows the viewer
+  // across slides.
+  const [isMuted, setIsMuted] = useState(muted)
+
+  useEffect(() => {
+    setIsMuted(muted)
+  }, [muted])
   const testimonialContainerRef = useRef<HTMLDivElement>(null)
   const imageContainerRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<Record<number, HTMLVideoElement | null>>({})
@@ -188,10 +203,10 @@ export const CircularTestimonials = ({
     })
   }, [activeIndex])
 
-  // Start the active speaker video only when this section is in view. Audio is
-  // explicitly enabled, and every other video remains paused. While TTS is
-  // reading, autoplay is suppressed and any playing video is paused so speech
-  // is the only audio source.
+  // Start the active speaker video only when this section is in view. Sound
+  // follows the `muted` preference (muted by default), and every other video
+  // remains paused. While TTS is reading, autoplay is suppressed and any
+  // playing video is paused so speech is the only audio source.
   useEffect(() => {
     if (!isInViewport || isTtsActive) {
       Object.values(videoRefs.current).forEach((video) => video?.pause())
@@ -203,10 +218,10 @@ export const CircularTestimonials = ({
     const activeVideo = videoRefs.current[activeIndex]
     if (!activeVideo) return
 
-    activeVideo.muted = false
+    activeVideo.muted = isMuted
     const playPromise = activeVideo.play()
     playPromise?.catch(() => undefined)
-  }, [activeIndex, isInViewport, videoAutoplay, isTtsActive])
+  }, [activeIndex, isInViewport, videoAutoplay, isTtsActive, isMuted])
 
   // Navigation handlers
   const handleNext = useCallback(() => {
@@ -311,8 +326,10 @@ export const CircularTestimonials = ({
                   videoRefs.current[index] = video
                 }}
                 controls={isActive}
+                muted={isMuted}
                 playsInline
                 preload="metadata"
+                onVolumeChange={(e) => setIsMuted(e.currentTarget.muted)}
                 style={{
                   ...getImageStyle(index),
                   cursor: isLeft || isRight ? "pointer" : "default",
@@ -469,7 +486,12 @@ export const CircularTestimonials = ({
           pointer-events: none;
           z-index: 10;
         }
+        /* Ghost resting state: the arrows recede until the pointer reaches the
+           stack or a control takes keyboard focus. Never display:none — they
+           stay in the tab order and the accessibility tree, and the 40px hit
+           target (WCAG 2.2 target size) is untouched. */
         .image-arrow-button {
+          --arrow-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
           width: 2.5rem;
           height: 2.5rem;
           border-radius: 50%;
@@ -477,16 +499,55 @@ export const CircularTestimonials = ({
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          transition: all 0.3s ease;
+          transition:
+            opacity 0.25s ease,
+            transform 0.3s ease,
+            box-shadow 0.3s ease,
+            background-color 0.3s ease;
           border: none;
           pointer-events: auto;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+          opacity: 0.5;
+          box-shadow: none;
+        }
+        .image-container:hover .image-arrow-button,
+        .image-container:focus-within .image-arrow-button,
+        .image-arrow-button:focus-visible {
+          opacity: 1;
+          box-shadow: var(--arrow-shadow);
         }
         .image-arrow-button:hover {
           transform: scale(1.1);
         }
         .image-arrow-button:active {
           transform: scale(0.95);
+        }
+        /* Touch pointers never hover: keep the controls at full strength. */
+        @media (hover: none) {
+          .image-arrow-button {
+            opacity: 1;
+            box-shadow: var(--arrow-shadow);
+          }
+        }
+        /* Contrast modes must never show dimmed controls. */
+        :global(body.high-contrast) .image-arrow-button,
+        :global(body.inverted-contrast) .image-arrow-button {
+          opacity: 1 !important;
+          box-shadow: none !important;
+        }
+        @media (forced-colors: active) {
+          .image-arrow-button {
+            opacity: 1;
+            box-shadow: none;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .image-arrow-button {
+            transition: none;
+          }
+        }
+        :global(body.reduce-motion) .image-arrow-button,
+        :global(body.sensory-friendly) .image-arrow-button {
+          transition: none;
         }
         .testimonial-media {
           position: absolute;

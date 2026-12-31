@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { eventsHeroSchema } from "@/lib/events/hero"
 
 /**
  * General site identity schema
@@ -119,6 +120,7 @@ export const photoWallSchema = z
  * Unified schema validator mapping for site settings keys
  */
 export const SETTING_SCHEMAS: Record<string, z.ZodTypeAny> = {
+  events_hero: eventsHeroSchema,
   general: generalSettingsSchema,
   contact: contactSettingsSchema,
   social: socialSettingsSchema,

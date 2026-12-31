@@ -1,29 +1,15 @@
 import type { Metadata } from "next"
-import { getSubscriberByToken } from "@/lib/data/newsletter"
 import { UnsubscribeClient } from "@/components/newsletter/unsubscribe-client"
+import { isNewsletterToken } from "@/lib/newsletter/consent"
 
 export const metadata: Metadata = {
-  title: "Unsubscribe from Newsletter | deessa Foundation",
-  description: "Manage your deessa Foundation email subscription preferences.",
-  robots: {
-    index: false,
-    follow: false,
-  },
+  title: "Unsubscribe from newsletter | deessa Foundation",
+  description: "Manage your deessa Foundation newsletter subscription.",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
 }
 
-interface PageProps {
-  searchParams: Promise<{ token?: string }>
-}
-
-export default async function UnsubscribePage({ searchParams }: PageProps) {
+export default async function UnsubscribePage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams
-  const subscriber = token ? await getSubscriberByToken(token) : null
-
-  return (
-    <main className="min-h-[70vh] flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-lg">
-        <UnsubscribeClient initialSubscriber={subscriber} token={token || null} />
-      </div>
-    </main>
-  )
+  return <div className="mx-auto min-h-[70vh] max-w-lg px-4 py-16"><UnsubscribeClient token={isNewsletterToken(token) ? token : null} /></div>
 }

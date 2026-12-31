@@ -25,9 +25,13 @@
   stroke: #fff !important;
 }
 
-/* Hero-style outlined round controls; doubled class beats styled-jsx .image-arrow-button.jsx-* (0,2,0). */
+/* Hero-style outlined round controls. The ring is handed to the control as a
+   custom property, so it only paints when the arrows are revealed (container
+   hover / keyboard focus) instead of sitting on the photo at rest. Target the
+   element type — CSS Modules would hash a class name the shared carousel owns,
+   and the doubled class beats styled-jsx .image-arrow-button.jsx-* (0,2,0). */
 .testimonials.testimonials button {
-  box-shadow:
+  --arrow-shadow:
     0 0 0 1px rgb(63 171 222 / 45%),
     0 4px 12px rgb(0 0 0 / 0.15);
 }

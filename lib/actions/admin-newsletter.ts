@@ -32,86 +32,11 @@ export interface AddSubscriberInput {
 /**
  * Add a new subscriber manually from the admin portal
  */
-export async function addNewsletterSubscriber(input: AddSubscriberInput) {
+export async function addNewsletterSubscriber(_input: AddSubscriberInput) {
   try {
     await getAuthorizedAdmin()
-    const serviceSupabase = createServiceRoleClient()
+    return { success: false, error: "Manual subscription is disabled. Ask the person to use the public signup form and confirm their email." }
 
-    const email = input.email.trim().toLowerCase()
-    const name = input.name?.trim() || null
-    const source = input.source || "manual_admin"
-
-    if (!email || !email.includes("@")) {
-      return { success: false, error: "Please enter a valid email address" }
-    }
-
-    // Check existing
-    const { data: existing } = await serviceSupabase
-      .from("newsletter_subscriptions")
-      .select("id, email, name, status, is_active, unsubscribe_token")
-      .eq("email", email)
-      .maybeSingle()
-
-    let recordId: string
-    let unsubscribeToken: string
-
-    if (existing) {
-      recordId = existing.id
-      unsubscribeToken = existing.unsubscribe_token || crypto.randomUUID()
-
-      await serviceSupabase
-        .from("newsletter_subscriptions")
-        .update({
-          name: name || existing.name,
-          status: "active",
-          is_active: true,
-          unsubscribed_at: null,
-          unsubscribe_token: unsubscribeToken,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", existing.id)
-    } else {
-      unsubscribeToken = crypto.randomUUID()
-      const { data: inserted, error: insertError } = await serviceSupabase
-        .from("newsletter_subscriptions")
-        .insert({
-          email,
-          name,
-          source,
-          status: "active",
-          is_active: true,
-          unsubscribe_token: unsubscribeToken,
-        })
-        .select("id")
-        .single()
-
-      if (insertError) {
-        return { success: false, error: insertError.message }
-      }
-      recordId = inserted.id
-    }
-
-    // Optional welcome email
-    if (input.sendWelcome) {
-      sendWelcomeNewsletterEmail({
-        email,
-        name,
-        unsubscribeToken,
-      }).catch((err) => console.error("Welcome email error:", err))
-    }
-
-    // Audit log
-    void logAdminActivity({
-      action: "NEWSLETTER_SUBSCRIBER_ADDED",
-      domain: "COMMUNICATIONS",
-      entityType: "newsletter_subscriptions",
-      entityId: recordId,
-      description: `Added newsletter subscriber ${email}`,
-      newData: { email, name, source },
-    })
-
-    revalidatePath("/admin/newsletter")
-    return { success: true }
   } catch (err) {
     console.error("[addNewsletterSubscriber Error]:", err)
     return {
@@ -131,6 +56,8 @@ export async function toggleSubscriberStatus(id: string, currentStatus: Subscrib
 
     const newStatus: SubscriberStatus = currentStatus === "active" ? "unsubscribed" : "active"
     const isActive = newStatus === "active"
+    if (!["active", "unsubscribed", "bounced"].includes(newStatus)) return { success: false, error: "Invalid subscription status." }
+    if (isActive) return { success: false, error: "Reactivation requires the subscriber to sign up and confirm their email again." }
 
     const { data: updated, error } = await serviceSupabase
       .from("newsletter_subscriptions")
@@ -183,7 +110,14 @@ export async function updateSubscriberDetails(input: UpdateSubscriberInput) {
     await getAuthorizedAdmin()
     const serviceSupabase = createServiceRoleClient()
 
+    if (!["active", "unsubscribed", "bounced"].includes(input.status)) return { success: false, error: "Invalid subscription status." }
     const isActive = input.status === "active"
+    const { data: current, error: currentError } = await serviceSupabase.from("newsletter_subscriptions")
+      .select("status, is_active, confirmed_at").eq("id", input.id).single()
+    if (currentError || !current) return { success: false, error: "Subscriber not found." }
+    if (isActive && (current.status !== "active" || !current.is_active || !current.confirmed_at)) {
+      return { success: false, error: "Activation requires the subscriber to sign up and confirm their email." }
+    }
 
     const { data: updated, error } = await serviceSupabase
       .from("newsletter_subscriptions")
@@ -196,6 +130,8 @@ export async function updateSubscriberDetails(input: UpdateSubscriberInput) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", input.id)
+      .eq("status", current.status)
+      .eq("is_active", current.is_active)
       .select("*")
       .single()
 
@@ -241,7 +177,8 @@ export async function sendManualWelcomeEmail(subscriberId: string) {
       return { success: false, error: "Subscriber not found" }
     }
 
-    const token = sub.unsubscribe_token || crypto.randomUUID()
+    const token = sub.unsubscribe_token
+    if (!token) return { success: false, error: "Subscriber has no unsubscribe link." }
     const result = await sendWelcomeNewsletterEmail({
       email: sub.email,
       name: sub.name,
@@ -303,6 +240,8 @@ export async function bulkUpdateSubscriberStatus(ids: string[], newStatus: Subsc
     const serviceSupabase = createServiceRoleClient()
 
     const isActive = newStatus === "active"
+    if (!["active", "unsubscribed", "bounced"].includes(newStatus)) return { success: false, error: "Invalid subscription status." }
+    if (isActive) return { success: false, error: "Reactivation requires the subscriber to sign up and confirm their email again." }
 
     const { error } = await serviceSupabase
       .from("newsletter_subscriptions")

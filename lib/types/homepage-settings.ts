@@ -384,6 +384,21 @@ export interface HomepageSettings {
 // SITE SETTINGS KEY CONSTANTS
 // ============================================================================
 
+// ============================================================================
+// HOMEPAGE PARTNERS DISPLAY CONFIG (MUTUALLY EXCLUSIVE)
+// ============================================================================
+
+export type HomepagePartnersMode = 'hidden' | 'global' | 'event'
+
+export interface HomepagePartnersConfig {
+  mode: HomepagePartnersMode
+  eventId: string | null
+}
+
+// ============================================================================
+// HOMEPAGE SETTINGS KEYS (matches site_settings table)
+// ============================================================================
+
 export const HOMEPAGE_SETTINGS_KEYS = {
   HERO_CAROUSEL: 'homepage_hero_carousel',
   STATS: 'homepage_stats',
@@ -400,7 +415,13 @@ export const HOMEPAGE_SETTINGS_KEYS = {
   FEATURED_STORIES_RULES: 'homepage_featured_stories_rules',
   TESTIMONIALS: 'homepage_testimonials',
   TIMELINE: 'homepage_timeline',
+  PARTNERS_CONFIG: 'homepage_partners_config',
 } as const
+
+export const DEFAULT_HOMEPAGE_PARTNERS_CONFIG: HomepagePartnersConfig = {
+  mode: 'event',
+  eventId: '52c72524-7cf7-4275-8739-30ea31119669',
+}
 
 // ============================================================================
 // DEFAULT VALUES (Fallbacks)

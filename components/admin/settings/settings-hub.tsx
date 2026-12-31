@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { GeneralSection } from "./sections/general-section"
 import { BrandingSection } from "./sections/branding-section"
+import { EventsHeroEditor } from "./events-hero-editor"
 import { OrganizationSection } from "./sections/organization-section"
 import { PaymentsSection } from "./sections/payments-section"
 import { FeaturesSection } from "./sections/features-section"
@@ -51,6 +52,12 @@ interface SettingsTab {
 }
 
 const SETTINGS_TABS: SettingsTab[] = [
+  {
+    id: "events-hero",
+    label: "Events Hero",
+    description: "Manage the five events hero images with uploads or photos from past event galleries",
+    icon: ImageIcon,
+  },
   {
     id: "general",
     label: "General & Identity",
@@ -249,6 +256,10 @@ export function SettingsHub({
 
         <TabsContent value="intro-video" className="space-y-6 focus-visible:outline-none w-full min-w-0 mt-6">
           <IntroVideoManager initialConfig={introVideoConfig} />
+        </TabsContent>
+
+        <TabsContent value="events-hero" className="space-y-6 focus-visible:outline-none w-full min-w-0 mt-6">
+          <EventsHeroEditor initialValue={siteSettings.events_hero || {}} />
         </TabsContent>
 
         <TabsContent value="photo-wall" className="space-y-6 focus-visible:outline-none w-full min-w-0 mt-6">

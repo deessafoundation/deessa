@@ -1,6 +1,18 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { resolveEventsHero } from "@/lib/actions/events-hero"
+import { heroDefaults } from "@/lib/events/hero"
+
+export async function getEventsHeroSettings() {
+  try {
+    const supabase = await createClient()
+    const { data } = await supabase.from("site_settings").select("value").eq("key", "events_hero").maybeSingle()
+    return (await resolveEventsHero(data?.value)).images
+  } catch {
+    return heroDefaults
+  }
+}
 
 // Type definitions for site settings
 export interface HeroSettings {

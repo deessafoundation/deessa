@@ -38,6 +38,23 @@ export interface EventGlimpseVideo {
   card_description: string
 }
 
+export interface DeclarationVideoChapter {
+  start: number
+  label: string
+}
+
+export interface DeclarationVideoConfig {
+  title: string
+  meta_label: string
+  stream_url: string
+  poster_url: string
+  captions_url: string
+  fallback_url: string
+  play_label: string
+  transcript_label: string
+  chapters: DeclarationVideoChapter[]
+}
+
 export interface EventPageConfig {
   // Layout & visibility controls
   hero_layout: HeroLayoutMode
@@ -99,6 +116,7 @@ export interface EventPageConfig {
     agenda_title: string
     agenda_subtitle: string
     action_agenda: EventActionAgendaItem[]
+    sign_language_video: DeclarationVideoConfig
   }
 
   // Glimpses, video, flyer & external photo album
@@ -128,6 +146,88 @@ export interface EventPageConfig {
 }
 
 export const EVENT_PAGE_CONFIG_KEY_PREFIX = "event_page_config:"
+
+export const SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT: DeclarationVideoConfig = {
+  title: "Watch the Declaration in Sign Language",
+  meta_label: "English subtitles · 24:33",
+  stream_url: "/events/accessibility-summit/declaration/index.m3u8",
+  poster_url: "/events/accessibility-summit/declaration/poster.jpg",
+  captions_url: "/events/accessibility-summit/declaration/english.vtt",
+  fallback_url: "https://drive.google.com/file/d/18JxSWwLkMaGa8449hwc2qxKge8geu9S9/view",
+  play_label: "Play declaration",
+  transcript_label: "English transcript",
+  chapters: [
+    { start: 0, label: "Introduction" },
+    { start: 12.24, label: "Preamble" },
+    { start: 347.44, label: "Guiding principles" },
+    { start: 406.68, label: "Commitments and action plan" },
+    { start: 410.72, label: "Policymaking" },
+    { start: 524.72, label: "Budgeting and resources" },
+    { start: 548.52, label: "Education, sports and recreation" },
+    { start: 700, label: "Infrastructure and transport" },
+    { start: 845.76, label: "Communication and digital services" },
+    { start: 928.88, label: "Participation and representation" },
+    { start: 1053.28, label: "Health services" },
+    { start: 1144.96, label: "Disability awareness" },
+    { start: 1195.08, label: "Access to justice" },
+    { start: 1288.92, label: "Employment and self-employment" },
+    { start: 1375.96, label: "Closing remarks" },
+  ],
+}
+
+export const EMPTY_SIGN_LANGUAGE_VIDEO: DeclarationVideoConfig = {
+  title: "Watch the Declaration in Sign Language",
+  meta_label: "",
+  stream_url: "",
+  poster_url: "",
+  captions_url: "",
+  fallback_url: "",
+  play_label: "Play declaration",
+  transcript_label: "Transcript",
+  chapters: [],
+}
+
+function normalizeDeclarationVideoChapters(raw: unknown): DeclarationVideoChapter[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .slice(0, 100)
+    .flatMap((entry) => {
+      if (!entry || typeof entry !== "object") return []
+      const item = entry as Partial<DeclarationVideoChapter>
+      const start = typeof item.start === "number" && Number.isFinite(item.start) && item.start >= 0
+        ? item.start
+        : null
+      const label = typeof item.label === "string" ? item.label.trim().slice(0, 200) : ""
+      if (start === null || !label) return []
+      return [{ start, label }]
+    })
+    .sort((a, b) => a.start - b.start)
+}
+
+function mergeSignLanguageVideo(
+  raw: Partial<DeclarationVideoConfig> | undefined,
+  fallback: DeclarationVideoConfig
+): DeclarationVideoConfig {
+  if (!raw || typeof raw !== "object") {
+    return {
+      ...fallback,
+      chapters: fallback.chapters.map((chapter) => ({ ...chapter })),
+    }
+  }
+  return {
+    title: typeof raw.title === "string" ? raw.title : fallback.title,
+    meta_label: typeof raw.meta_label === "string" ? raw.meta_label : fallback.meta_label,
+    stream_url: raw.stream_url !== undefined ? documentUrl(raw.stream_url) : fallback.stream_url,
+    poster_url: raw.poster_url !== undefined ? documentUrl(raw.poster_url) : fallback.poster_url,
+    captions_url: raw.captions_url !== undefined ? documentUrl(raw.captions_url) : fallback.captions_url,
+    fallback_url: raw.fallback_url !== undefined ? documentUrl(raw.fallback_url) : fallback.fallback_url,
+    play_label: typeof raw.play_label === "string" ? raw.play_label : fallback.play_label,
+    transcript_label: typeof raw.transcript_label === "string" ? raw.transcript_label : fallback.transcript_label,
+    chapters: Array.isArray(raw.chapters)
+      ? normalizeDeclarationVideoChapters(raw.chapters)
+      : fallback.chapters.map((chapter) => ({ ...chapter })),
+  }
+}
 
 export const SUMMIT_FEATURED_VIDEO_DEFAULT: EventGlimpseVideo = {
   enabled: true,
@@ -192,6 +292,7 @@ export const DEFAULT_EVENT_PAGE_CONFIG: EventPageConfig = {
     agenda_title: "Key Commitments & Action Plan",
     agenda_subtitle: "",
     action_agenda: [],
+    sign_language_video: EMPTY_SIGN_LANGUAGE_VIDEO,
   },
   glimpses: {
     enabled: false,
@@ -241,9 +342,17 @@ export function mergeEventPageConfig(raw: unknown, slug?: string): EventPageConf
     slug === SUMMIT_SLUG
       ? SUMMIT_FEATURED_VIDEO_DEFAULT
       : DEFAULT_EVENT_PAGE_CONFIG.glimpses.featured_video
+  const defaultSignLanguageVideo =
+    slug === SUMMIT_SLUG
+      ? SUMMIT_SIGN_LANGUAGE_VIDEO_DEFAULT
+      : EMPTY_SIGN_LANGUAGE_VIDEO
   if (!raw || typeof raw !== "object") {
     const fallback = structuredClone(DEFAULT_EVENT_PAGE_CONFIG)
     fallback.glimpses.featured_video = { ...defaultFeaturedVideo }
+    fallback.declaration.sign_language_video = {
+      ...defaultSignLanguageVideo,
+      chapters: defaultSignLanguageVideo.chapters.map((c) => ({ ...c })),
+    }
     return fallback
   }
   const r = raw as Partial<EventPageConfig>
@@ -283,6 +392,10 @@ export function mergeEventPageConfig(raw: unknown, slug?: string): EventPageConf
       action_agenda: Array.isArray(r.declaration?.action_agenda)
         ? r.declaration.action_agenda
         : [],
+      sign_language_video: mergeSignLanguageVideo(
+        r.declaration?.sign_language_video,
+        defaultSignLanguageVideo
+      ),
     },
     glimpses: {
       ...DEFAULT_EVENT_PAGE_CONFIG.glimpses,
